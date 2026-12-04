@@ -4,6 +4,8 @@ import json
 import random
 import hashlib
 import io
+import os
+import unicodedata
 from datetime import datetime, date
 from PIL import Image, ImageDraw, ImageFont
 import qrcode
@@ -25,43 +27,66 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-DB_PATH = "rifas_galindez_demo_v3.db"
+DB_PATH = "rifas_galindez_demo_v4.db"
 
-# Estilos CSS personalizados para legibilidad en tablet y tarjetas de orden
+# Estilos CSS personalizados para cabecera corporativa, cintillo y tarjetas
 st.markdown("""
 <style>
+    .cintillo-autor {
+        background-color: #fef3c7;
+        color: #78350f;
+        border: 1.5px solid #f59e0b;
+        padding: 10px 16px;
+        border-radius: 10px;
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 1.45;
+        margin-bottom: 12px;
+        text-align: center;
+    }
     .empresa-header {
         background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
         color: #ffffff;
-        padding: 18px 22px;
+        padding: 20px 24px;
         border-radius: 12px;
-        border-left: 6px solid #f59e0b;
-        margin-bottom: 10px;
+        border-bottom: 5px solid #f59e0b;
+        margin-bottom: 16px;
+        text-align: center;
     }
     .empresa-titulo {
-        font-size: 28px;
+        font-size: 32px;
         font-weight: 800;
         margin: 0;
-        line-height: 1.2;
+        line-height: 1.15;
         color: #ffffff;
     }
-    .empresa-meta {
-        font-size: 14.5px;
-        color: #e2e8f0;
-        margin-top: 6px;
+    .empresa-eslogan {
+        font-size: 20px;
+        font-weight: 600;
+        color: #fde68a;
+        margin-top: 4px;
     }
-    .subtitulo-rifaai {
-        background-color: #fef3c7;
-        color: #78350f;
-        border: 1px solid #f59e0b;
-        padding: 8px 14px;
+    .empresa-rif-ciudad {
+        font-size: 15.5px;
+        font-weight: 500;
+        color: #f1f5f9;
+        margin-top: 8px;
+    }
+    .empresa-tlfs {
+        font-size: 15.5px;
+        font-weight: 600;
+        color: #93c5fd;
+        margin-top: 3px;
+    }
+    .sorteo-banner {
+        background-color: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(253, 230, 138, 0.45);
         border-radius: 8px;
-        font-size: 15px;
-        font-weight: 700;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        margin-bottom: 16px;
+        padding: 10px 14px;
+        margin-top: 12px;
+        font-size: 14.5px;
+        color: #ffffff;
+        line-height: 1.5;
     }
     .dato-orden {
         font-size: 16.5px;
@@ -83,6 +108,46 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ==============================================================================
+# UTILIDADES DE FUENTES UNICODE (EVITA ERRORES CON ACENTOS EN BOLETOS PNG)
+# ==============================================================================
+def obtener_fuente(tamano: int, negrita: bool = False):
+    rutas_bold = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+        "C:\\Windows\\Fonts\\arialbd.ttf"
+    ]
+    rutas_reg = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/TTF/DejaVuSans.ttf",
+        "C:\\Windows\\Fonts\\arial.ttf"
+    ]
+    candidatas = rutas_bold if negrita else rutas_reg
+    for ruta in candidatas:
+        if os.path.exists(ruta):
+            try:
+                return ImageFont.truetype(ruta, tamano), True
+            except Exception:
+                pass
+    try:
+        return ImageFont.load_default(size=tamano), False
+    except Exception:
+        return ImageFont.load_default(), False
+
+def texto_seguro(texto: str, soporta_unicode: bool) -> str:
+    if soporta_unicode:
+        return texto
+    # Respaldo solo si el servidor carece de fuentes TrueType
+    reemplazos = {"—": "-", "•": "*", "–": "-"}
+    for k, v in reemplazos.items():
+        texto = texto.replace(k, v)
+    return "".join(
+        c for c in unicodedata.normalize("NFD", texto)
+        if unicodedata.category(c) != "Mn"
+    )
+
+# ==============================================================================
 # CÁLCULO DE TARIFA ESCALONADA (1 x $55 | 2+ x $50 c/u)
 # ==============================================================================
 def calcular_total_usd(cantidad: int, precio_unitario: float, precio_promo: float) -> float:
@@ -102,7 +167,7 @@ def init_db(total_numeros: int = 1000):
     c = conn.cursor()
 
     c.execute("""
-        CREATE TABLE IF NOT EXISTS ordenes_v3 (
+        CREATE TABLE IF NOT EXISTS ordenes_v4 (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             codigo_orden TEXT UNIQUE,
             cliente_nombre TEXT,
@@ -127,19 +192,19 @@ def init_db(total_numeros: int = 1000):
     """)
 
     c.execute("""
-        CREATE TABLE IF NOT EXISTS boletos_v3 (
+        CREATE TABLE IF NOT EXISTS boletos_v4 (
             numero TEXT PRIMARY KEY,
             estado TEXT DEFAULT 'DISPONIBLE',
             orden_id INTEGER
         )
     """)
 
-    c.execute("SELECT COUNT(*) FROM boletos_v3")
+    c.execute("SELECT COUNT(*) FROM boletos_v4")
     actuales = c.fetchone()[0]
     if actuales != total_numeros:
-        c.execute("DELETE FROM boletos_v3")
+        c.execute("DELETE FROM boletos_v4")
         numeros = [(formatear_numero_ticket(i, total_numeros), "DISPONIBLE", None) for i in range(total_numeros)]
-        c.executemany("INSERT INTO boletos_v3 (numero, estado, orden_id) VALUES (?, ?, ?)", numeros)
+        c.executemany("INSERT INTO boletos_v4 (numero, estado, orden_id) VALUES (?, ?, ?)", numeros)
 
     conn.commit()
     conn.close()
@@ -150,7 +215,7 @@ def verificar_referencia_duplicada(referencia: str) -> bool:
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("""
-        SELECT id FROM ordenes_v3 
+        SELECT id FROM ordenes_v4 
         WHERE UPPER(TRIM(referencia)) = UPPER(TRIM(?)) 
           AND estado IN ('EN_REVISION', 'APROBADO')
     """, (referencia,))
@@ -161,7 +226,7 @@ def verificar_referencia_duplicada(referencia: str) -> bool:
 def asignar_boletos_atomico(orden_id: int, cantidad: int) -> list:
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    c.execute("SELECT numero FROM boletos_v3 WHERE estado = 'DISPONIBLE'")
+    c.execute("SELECT numero FROM boletos_v4 WHERE estado = 'DISPONIBLE'")
     disponibles = [row[0] for row in c.fetchall()]
 
     if len(disponibles) < cantidad:
@@ -171,7 +236,7 @@ def asignar_boletos_atomico(orden_id: int, cantidad: int) -> list:
     seleccionados = sorted(random.sample(disponibles, cantidad))
     for num in seleccionados:
         c.execute(
-            "UPDATE boletos_v3 SET estado = 'PAGADO', orden_id = ? WHERE numero = ?",
+            "UPDATE boletos_v4 SET estado = 'PAGADO', orden_id = ? WHERE numero = ?",
             (orden_id, num)
         )
     conn.commit()
@@ -184,10 +249,10 @@ def cargar_escenarios_demo(precio_1: float, precio_promo: float, tasa_bcv: float
     hoy = date.today().isoformat()
     ahora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    # Caso 1: Ya APROBADO (2 tickets en $100 USD) con boleto QR generado
+    # Caso 1: Ya APROBADO (2 tickets en $100 USD) con boleto QR pastel generado
     m1_usd = calcular_total_usd(2, precio_1, precio_promo)
     c.execute("""
-        INSERT OR IGNORE INTO ordenes_v3 (
+        INSERT OR IGNORE INTO ordenes_v4 (
             codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
             cantidad_tickets, monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
             banco_origen, moneda_pago, monto_detectado, referencia, fecha_comprobante,
@@ -200,19 +265,19 @@ def cargar_escenarios_demo(precio_1: float, precio_promo: float, tasa_bcv: float
         "VERDE", "Comprobante nítido, monto exacto (Promo 2 x $100) y referencia única.", ahora
     ))
     conn.commit()
-    c.execute("SELECT id FROM ordenes_v3 WHERE codigo_orden = 'ORD-1001'")
+    c.execute("SELECT id FROM ordenes_v4 WHERE codigo_orden = 'ORD-1001'")
     row1 = c.fetchone()
     if row1:
         nums = asignar_boletos_atomico(row1[0], 2)
         if nums:
             nums_str = ",".join(nums)
             firma = hashlib.sha256(f"ORD-1001-{nums_str}-GALINDEZ".encode()).hexdigest()
-            c.execute("UPDATE ordenes_v3 SET estado = 'APROBADO', numeros_asignados = ?, hash_seguridad = ? WHERE id = ?", (nums_str, firma, row1[0]))
+            c.execute("UPDATE ordenes_v4 SET estado = 'APROBADO', numeros_asignados = ?, hash_seguridad = ? WHERE id = ?", (nums_str, firma, row1[0]))
 
     # Caso 2: Semáforo VERDE (1 ticket en $55 USD por Pago Móvil)
     m2_usd = calcular_total_usd(1, precio_1, precio_promo)
     c.execute("""
-        INSERT OR IGNORE INTO ordenes_v3 (
+        INSERT OR IGNORE INTO ordenes_v4 (
             codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
             cantidad_tickets, monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
             banco_origen, moneda_pago, monto_detectado, referencia, fecha_comprobante,
@@ -229,7 +294,7 @@ def cargar_escenarios_demo(precio_1: float, precio_promo: float, tasa_bcv: float
     m3_usd = calcular_total_usd(3, precio_1, precio_promo)
     monto_cop_ligero = round((m3_usd * tasa_cop) - 1000, 0)
     c.execute("""
-        INSERT OR IGNORE INTO ordenes_v3 (
+        INSERT OR IGNORE INTO ordenes_v4 (
             codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
             cantidad_tickets, monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
             banco_origen, moneda_pago, monto_detectado, referencia, fecha_comprobante,
@@ -245,7 +310,7 @@ def cargar_escenarios_demo(precio_1: float, precio_promo: float, tasa_bcv: float
     # Caso 4: Semáforo ROJO (Intento de fraude reciclando referencia #452109)
     m4_usd = calcular_total_usd(2, precio_1, precio_promo)
     c.execute("""
-        INSERT OR IGNORE INTO ordenes_v3 (
+        INSERT OR IGNORE INTO ordenes_v4 (
             codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
             cantidad_tickets, monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
             banco_origen, moneda_pago, monto_detectado, referencia, fecha_comprobante,
@@ -265,21 +330,21 @@ def cargar_escenarios_demo(precio_1: float, precio_promo: float, tasa_bcv: float
 # GENERADOR DE CAPTURE DE PAGO MÓVIL DE MUESTRA (PARA PRUEBAS EN VIVO)
 # ==============================================================================
 def generar_capture_muestra(monto_bs: float, empresa: str) -> bytes:
-    ancho, alto = 420, 680
-    img = Image.new("RGB", (ancho, alto), color=(245, 247, 250))
+    ancho, alto = 430, 690
+    img = Image.new("RGB", (ancho, alto), color=(248, 250, 252))
     draw = ImageDraw.Draw(img)
 
-    draw.rectangle([0, 0, ancho, 90], fill=(180, 20, 45))
-    f_tit = ImageFont.load_default(size=20)
-    f_sub = ImageFont.load_default(size=14)
-    f_val = ImageFont.load_default(size=17)
-    f_big = ImageFont.load_default(size=26)
+    draw.rectangle([0, 0, ancho, 92], fill=(180, 20, 45))
+    f_tit, u_ok = obtener_fuente(20, negrita=True)
+    f_sub, _ = obtener_fuente(14, negrita=False)
+    f_val, _ = obtener_fuente(17, negrita=True)
+    f_big, _ = obtener_fuente(26, negrita=True)
 
-    draw.text((25, 22), "COMPROBANTE PAGO MÓVIL", fill=(255, 255, 255), font=f_tit)
-    draw.text((25, 52), "Banco de Venezuela • Operación Exitosa", fill=(255, 220, 220), font=f_sub)
+    draw.text((25, 22), texto_seguro("COMPROBANTE PAGO MÓVIL", u_ok), fill=(255, 255, 255), font=f_tit)
+    draw.text((25, 54), texto_seguro("Banco de Venezuela • Operación Exitosa", u_ok), fill=(255, 220, 220), font=f_sub)
 
-    draw.rectangle([20, 110, ancho - 20, 620], fill=(255, 255, 255), outline=(210, 215, 225), width=2)
-    draw.text((40, 135), "MONTO TRANSFERIDO:", fill=(100, 110, 125), font=f_sub)
+    draw.rectangle([20, 112, ancho - 20, 630], fill=(255, 255, 255), outline=(203, 213, 225), width=2)
+    draw.text((40, 135), "MONTO TRANSFERIDO:", fill=(100, 116, 139), font=f_sub)
     draw.text((40, 160), f"Bs. {monto_bs:,.2f}", fill=(22, 163, 74), font=f_big)
 
     ref_demo = f"{random.randint(100000, 999999)}"
@@ -290,19 +355,19 @@ def generar_capture_muestra(monto_bs: float, empresa: str) -> bytes:
         ("Fecha y Hora:", fecha_hoy),
         ("Banco Origen:", "0102 - Banco de Venezuela"),
         ("Banco Destino:", "0134 - Banesco"),
-        ("Beneficiario:", empresa[:26]),
-        ("Concepto:", "Tickets Rifa Diciembre"),
+        ("Beneficiario:", empresa[:28]),
+        ("Concepto:", "Tickets Sorteo Diciembre"),
         ("Estado:", "APROBADO / LIQUIDADO")
     ]
 
     y = 225
     for etiqueta, valor in campos:
-        draw.line([40, y - 10, ancho - 40, y - 10], fill=(235, 238, 242), width=1)
-        draw.text((40, y), etiqueta, fill=(110, 120, 135), font=f_sub)
-        draw.text((40, y + 20), valor, fill=(30, 41, 59), font=f_val)
+        draw.line([40, y - 10, ancho - 40, y - 10], fill=(226, 232, 240), width=1)
+        draw.text((40, y), texto_seguro(etiqueta, u_ok), fill=(100, 116, 139), font=f_sub)
+        draw.text((40, y + 20), texto_seguro(valor, u_ok), fill=(15, 23, 42), font=f_val)
         y += 55
 
-    draw.text((45, 640), "Imagen de prueba OCR • RifaAI Pro", fill=(130, 140, 155), font=f_sub)
+    draw.text((45, 648), texto_seguro("Imagen de prueba OCR • RifaAI Pro", u_ok), fill=(100, 116, 139), font=f_sub)
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -349,30 +414,46 @@ def analizar_comprobante_ia(api_key: str, imagen: Image.Image, monto_bs: float, 
     return json.loads(response.text)
 
 # ==============================================================================
-# GENERADOR DE BOLETO DIGITAL PNG CON CÓDIGO QR
+# GENERADOR DE BOLETO DIGITAL PNG EN TONOS PASTEL CON ACENTOS CORREGIDOS
 # ==============================================================================
-def generar_imagen_ticket(orden: dict, empresa: str, premio_rifa: str, loteria: str) -> bytes:
-    ancho, alto = 820, 450
-    img = Image.new("RGB", (ancho, alto), color=(15, 23, 42))
+def generar_imagen_ticket(orden: dict, empresa: str, premio_rifa: str, loteria: str, triples: str, fecha_s: str, hora_s: str) -> bytes:
+    ancho, alto = 840, 470
+    # Fondo pastel crema cálido que armoniza con cabecera azul real y acentos dorados
+    img = Image.new("RGB", (ancho, alto), color=(255, 251, 235))
     draw = ImageDraw.Draw(img)
 
-    draw.rectangle([12, 12, ancho - 12, alto - 12], outline=(245, 158, 11), width=4)
-    draw.rectangle([12, 12, ancho - 12, 100], fill=(245, 158, 11))
+    # Marco exterior dorado y cabecera azul marino elegante
+    draw.rectangle([10, 10, ancho - 10, alto - 10], outline=(217, 119, 6), width=4)
+    draw.rectangle([10, 10, ancho - 10, 106], fill=(30, 58, 138))
+    draw.line([10, 106, ancho - 10, 106], fill=(245, 158, 11), width=4)
 
-    font_lg = ImageFont.load_default(size=24)
-    font_md = ImageFont.load_default(size=18)
-    font_sm = ImageFont.load_default(size=14)
-    font_num = ImageFont.load_default(size=25)
+    font_lg, u_ok = obtener_fuente(23, negrita=True)
+    font_md, _ = obtener_fuente(17, negrita=True)
+    font_reg, _ = obtener_fuente(15, negrita=False)
+    font_sm, _ = obtener_fuente(13, negrita=False)
+    font_num, _ = obtener_fuente(24, negrita=True)
 
-    draw.text((28, 22), f"{empresa.upper()} — BOLETO OFICIAL", fill=(15, 23, 42), font=font_lg)
-    draw.text((28, 56), f"Premio: {premio_rifa} | Juega: {loteria}", fill=(30, 41, 59), font=font_sm)
+    # Cabecera del boleto
+    t_cabecera = texto_seguro(f"{empresa.upper()} — BOLETO OFICIAL", u_ok)
+    t_subcab1 = texto_seguro(f"Sorteo de: {premio_rifa[:58]}", u_ok)
+    t_subcab2 = texto_seguro(f"Lotería: {loteria} | {triples} | {fecha_s} ({hora_s})", u_ok)
 
-    draw.text((28, 120), f"PARTICIPANTE: {orden['cliente_nombre'].upper()}", fill=(248, 250, 252), font=font_md)
-    draw.text((28, 150), f"CÉDULA: {orden['cliente_cedula']}   |   TEL: {orden['cliente_telefono']}   |   ORDEN: {orden['codigo_orden']}", fill=(203, 213, 225), font=font_sm)
-    draw.text((28, 178), f"PAGO VALIDADO: {orden['banco_origen']} (Ref: #{orden['referencia']})", fill=(74, 222, 128), font=font_sm)
+    draw.text((26, 18), t_cabecera, fill=(254, 243, 199), font=font_lg)
+    draw.text((26, 50), t_subcab1, fill=(255, 255, 255), font=font_sm)
+    draw.text((26, 74), t_subcab2, fill=(191, 219, 254), font=font_sm)
 
-    draw.rectangle([28, 215, 550, 360], fill=(30, 41, 59), outline=(148, 163, 184), width=2)
-    draw.text((44, 225), "TUS NÚMEROS DE LA SUERTE:", fill=(245, 158, 11), font=font_sm)
+    # Datos del participante en tinta oscura de alta legibilidad sobre pastel
+    t_part = texto_seguro(f"PARTICIPANTE: {orden['cliente_nombre'].upper()}", u_ok)
+    t_doc = texto_seguro(f"Cédula: {orden['cliente_cedula']}   |   Teléfono: {orden['cliente_telefono']}   |   Orden: {orden['codigo_orden']}", u_ok)
+    t_pago = texto_seguro(f"Pago Validado: {orden['banco_origen']} (Ref: #{orden['referencia']})", u_ok)
+
+    draw.text((26, 122), t_part, fill=(15, 23, 42), font=font_md)
+    draw.text((26, 152), t_doc, fill=(30, 41, 59), font=font_reg)
+    draw.text((26, 180), t_pago, fill=(6, 95, 70), font=font_md)
+
+    # Caja interior azul cielo pastel para resaltar los números asignados
+    draw.rectangle([26, 216, 565, 372], fill=(239, 246, 255), outline=(147, 197, 253), width=2)
+    draw.text((42, 226), texto_seguro("TUS NÚMEROS DE LA SUERTE:", u_ok), fill=(30, 58, 138), font=font_md)
 
     nums = orden["numeros_asignados"].split(",")
     texto_nums = "   ".join([f"[{n}]" for n in nums])
@@ -380,41 +461,54 @@ def generar_imagen_ticket(orden: dict, empresa: str, premio_rifa: str, loteria: 
         mitad = len(nums) // 2
         linea1 = "  ".join([f"[{n}]" for n in nums[:mitad]])
         linea2 = "  ".join([f"[{n}]" for n in nums[mitad:]])
-        draw.text((44, 258), linea1, fill=(255, 255, 255), font=font_num)
-        draw.text((44, 298), linea2, fill=(255, 255, 255), font=font_num)
+        draw.text((42, 264), linea1, fill=(15, 23, 42), font=font_num)
+        draw.text((42, 308), linea2, fill=(15, 23, 42), font=font_num)
     else:
-        draw.text((44, 272), texto_nums, fill=(255, 255, 255), font=font_num)
+        draw.text((42, 282), texto_nums, fill=(15, 23, 42), font=font_num)
 
+    # Pie con firma criptográfica en tinta gris pizarra oscura
     firma = orden.get("hash_seguridad") or "VALIDO-SATHYA"
-    draw.text((28, 380), f"Sello Digital: {firma[:26]}...", fill=(148, 163, 184), font=font_sm)
-    draw.text((28, 404), "Sistema RifaAI Pro • Tecnología Producciones e Inversiones Sathya", fill=(148, 163, 184), font=font_sm)
+    draw.text((26, 392), texto_seguro(f"Sello Digital de Seguridad: {firma[:28]}...", u_ok), fill=(71, 85, 105), font=font_sm)
+    draw.text((26, 418), texto_seguro("Sistema RifaAI Pro • Tecnología Producciones e Inversiones Sathya", u_ok), fill=(30, 58, 138), font=font_sm)
 
+    # Código QR sobre tarjeta blanca limpia a la derecha
+    draw.rectangle([588, 124, 808, 372], fill=(255, 255, 255), outline=(217, 119, 6), width=2)
     qr = qrcode.QRCode(box_size=6, border=2)
     qr.add_data(f"VALIDO|{empresa}|{orden['codigo_orden']}|{orden['cliente_cedula']}|{orden['numeros_asignados']}|{firma[:12]}")
     qr.make(fit=True)
-    qr_img = qr.make_image(fill_color="black", back_color="white").resize((195, 195))
-    img.paste(qr_img, (580, 130))
-    draw.text((595, 335), "ESCANEA PARA VERIFICAR", fill=(245, 158, 11), font=font_sm)
+    qr_img = qr.make_image(fill_color="black", back_color="white").resize((196, 196))
+    img.paste(qr_img, (600, 134))
+    draw.text((612, 342), texto_seguro("ESCANEA PARA VERIFICAR", u_ok), fill=(180, 83, 9), font=font_sm)
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
 
 # ==============================================================================
-# BARRA LATERAL: DATOS DE LA EMPRESA, PARÁMETROS DE RIFA Y LICENCIA
+# BARRA LATERAL: DATOS DE LA EMPRESA, TODOS LOS DATOS DE LA RIFA Y LICENCIA
 # ==============================================================================
 with st.sidebar:
     st.markdown("## 🏢 Datos de la Empresa")
     nombre_empresa = st.text_input("Nombre Comercial", value="Galíndez Motos")
-    eslogan_empresa = st.text_input("Eslogan", value="Alegrando Corazones ❤️")
-    ubicacion_empresa = st.text_input("Ubicación", value="Santa Bárbara de Barinas")
+    eslogan_empresa = st.text_input("Eslogan (Opcional)", value="Alegrando Corazones ❤️")
+    ubicacion_empresa = st.text_input("Ciudad / Ubicación", value="Santa Bárbara de Barinas")
     rif_empresa = st.text_input("RIF", value="J-00000000-0")
     tlf_empresa = st.text_input("Teléfonos de Atención", value="+58 414-7015053")
 
     st.divider()
-    st.markdown("## 🚙 Parámetros del Sorteo")
-    premio_rifa = st.text_input("Premios Principales", value="Toyota Autana 2006 Full Sonido + Moto Suzuki 2026 + $1,000")
-    loteria_ref = st.text_input("Lotería / Jugada", value="Triple A / Triple C • 10:10 PM")
+    st.markdown("## 🚙 Datos Completos del Sorteo")
+    premio_rifa = st.text_input(
+        "Sorteo de:",
+        value="Toyota Autana 2006 Full Sonido + Moto Suzuki 2026 + $1,000"
+    )
+    loteria_ref = st.text_input("Por Lotería de:", value="Lotería Oficial / Triple Zulia")
+    triples_ref = st.text_input("Modalidad / Triples:", value="Triple A - Triple B - Triple C")
+
+    col_fh1, col_fh2 = st.columns(2)
+    with col_fh1:
+        fecha_sorteo = st.text_input("Fecha:", value="Sáb. 05 Dic 2026")
+    with col_fh2:
+        hora_sorteo = st.text_input("Hora:", value="10:10 PM")
 
     opcion_rango = st.selectbox(
         "Cantidad y Rango de Números",
@@ -447,6 +541,14 @@ with st.sidebar:
     with col_t2:
         tasa_cop = st.number_input("Tasa COP / $", min_value=100.0, value=4200.0, step=50.0)
 
+    num_operadores = st.number_input(
+        "Nro. de Operadores actuales (WhatsApp)",
+        min_value=2,
+        max_value=20,
+        value=5,
+        step=1
+    )
+
     st.divider()
     st.markdown("## ⚙️ Conexión IA y Demo")
     api_key = st.text_input(
@@ -473,8 +575,8 @@ with st.sidebar:
     if st.button("🗑️ Reiniciar Base de Datos Demo", use_container_width=True, disabled=not confirmar_reset):
         conn = sqlite3.connect(DB_PATH)
         c = conn.cursor()
-        c.execute("DELETE FROM ordenes_v3")
-        c.execute("DELETE FROM boletos_v3")
+        c.execute("DELETE FROM ordenes_v4")
+        c.execute("DELETE FROM boletos_v4")
         conn.commit()
         conn.close()
         init_db(total_numeros)
@@ -483,35 +585,44 @@ with st.sidebar:
 init_db(total_numeros)
 
 # ==============================================================================
-# CABECERA CORPORATIVA + SUBTÍTULO EN UNA SOLA LÍNEA + MÉTRICAS 2x2
+# 1. CINTILLO AMARILLO DE AUTORÍA ARRIBA SOBRE TODO (EN 2 LÍNEAS)
+# 2. ENCABEZADO CORPORATIVO CENTRADO + DATOS COMPLETOS DEL SORTEO
 # ==============================================================================
+eslogan_html = f"<div class='empresa-eslogan'>({eslogan_empresa.strip()})</div>" if eslogan_empresa.strip() else ""
+
 st.markdown(f"""
-<div class="empresa-header">
-    <div class="empresa-titulo">{nombre_empresa} — {eslogan_empresa}</div>
-    <div class="empresa-meta">
-        📍 <b>Ubicación:</b> {ubicacion_empresa} &nbsp;|&nbsp; 
-        🪪 <b>RIF:</b> {rif_empresa} &nbsp;|&nbsp; 
-        📞 <b>Tlfs.:</b> {tlf_empresa} &nbsp;|&nbsp;
-        🎟️ <b>Serie Activa:</b> {total_numeros:,} Nros ({etiqueta_rango})
-    </div>
+<div class="cintillo-autor">
+    <div>🎟️ RifaAI Pro — Automatización Inteligente de Rifas</div>
+    <div>Auditoría OCR + Control Antifraude • Producciones e Inversiones Sathya</div>
 </div>
-<div class="subtitulo-rifaai">
-    🎟️ RifaAI Pro — Automatización Inteligente de Rifas • Auditoría OCR + Control Antifraude (Sathya)
+
+<div class="empresa-header">
+    <div class="empresa-titulo">{nombre_empresa}</div>
+    {eslogan_html}
+    <div class="empresa-rif-ciudad">RIF {rif_empresa} - {ubicacion_empresa}</div>
+    <div class="empresa-tlfs">Tlfs.: {tlf_empresa}</div>
+    <div class="sorteo-banner">
+        🏆 <b>Sorteo de:</b> {premio_rifa}<br>
+        🎱 <b>Por Lotería de:</b> {loteria_ref} &nbsp;|&nbsp; <b>Triples:</b> {triples_ref} &nbsp;|&nbsp;
+        📅 <b>Fecha:</b> {fecha_sorteo} &nbsp;|&nbsp; ⏰ <b>Hora:</b> {hora_sorteo} &nbsp;|&nbsp;
+        🎟️ <b>Serie:</b> {total_numeros:,} Nros ({etiqueta_rango})
+    </div>
 </div>
 """, unsafe_allow_html=True)
 
 conn = sqlite3.connect(DB_PATH)
 c = conn.cursor()
-c.execute("SELECT COUNT(*) FROM boletos_v3 WHERE estado = 'PAGADO'")
+c.execute("SELECT COUNT(*) FROM boletos_v4 WHERE estado = 'PAGADO'")
 vendidos = c.fetchone()[0]
-c.execute("SELECT COUNT(*) FROM ordenes_v3 WHERE estado = 'EN_REVISION'")
+c.execute("SELECT COUNT(*) FROM ordenes_v4 WHERE estado = 'EN_REVISION'")
 pendientes = c.fetchone()[0]
-c.execute("SELECT COALESCE(SUM(monto_esperado_usd), 0) FROM ordenes_v3 WHERE estado = 'APROBADO'")
+c.execute("SELECT COALESCE(SUM(monto_esperado_usd), 0) FROM ordenes_v4 WHERE estado = 'APROBADO'")
 recaudado_usd = c.fetchone()[0]
 conn.close()
 
 rec_bs = recaudado_usd * tasa_bcv
 rec_cop = recaudado_usd * tasa_cop
+ahorro_pct = round((1 - (1 / num_operadores)) * 100)
 
 # Cuadrícula 2x2 para visualización horizontal perfecta sin recortes
 fila1_col1, fila1_col2 = st.columns(2)
@@ -532,11 +643,11 @@ with fila2_col1:
         label="Recaudación Validada",
         value=f"${recaudado_usd:,.2f} USD"
     )
-    st.markdown(f"<span style='color:#374151; font-size:14.5px;'>({rec_bs:,.2f} Bs / {rec_cop:,.0f} COP)</span>", unsafe_allow_html=True)
+    st.markdown(f"<span style='color:#1f2937; font-size:15px;'>({rec_bs:,.2f} Bs / {rec_cop:,.0f} COP)</span>", unsafe_allow_html=True)
 with fila2_col2:
     st.metric(
         label="Ahorro Operativo Estimado",
-        value="80% (1 vs 5 Operadores)"
+        value=f"{ahorro_pct}% (1 vs {num_operadores} Operadores)"
     )
 
 st.divider()
@@ -576,7 +687,7 @@ with tab1:
             monto_total_bs = monto_total_usd * tasa_bcv
             monto_total_cop = monto_total_usd * tasa_cop
 
-            tarifa_aplicada = "Tarifa Individual ($55)" if cantidad == 1 else f"Tarifa Promo (${precio_promo_2:.0f} c/u)"
+            tarifa_aplicada = f"Tarifa Individual (${precio_1_ticket:.0f})" if cantidad == 1 else f"Tarifa Promo (${precio_promo_2:.0f} c/u)"
             st.info(
                 f"💰 **Total a transferir ({tarifa_aplicada}):** **`${monto_total_usd:,.2f} USD`**\n\n"
                 f"• Pago Móvil: **`{monto_total_bs:,.2f} Bs`**\n"
@@ -648,7 +759,7 @@ with tab1:
                             conn = sqlite3.connect(DB_PATH)
                             c = conn.cursor()
                             c.execute("""
-                                INSERT INTO ordenes_v3 (
+                                INSERT INTO ordenes_v4 (
                                     codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
                                     cantidad_tickets, monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
                                     banco_origen, moneda_pago, monto_detectado, referencia, fecha_comprobante,
@@ -681,12 +792,12 @@ with tab1:
 # PESTAÑA 2: PANEL DEL ÚNICO SUPERVISOR (APROBACIÓN EN 1 CLIC)
 # ==============================================================================
 with tab2:
-    st.subheader(f"🚦 Cola de Conciliación Rápida — {nombre_empresa} (1 Supervisor vs 5 Operadores)")
+    st.subheader(f"🚦 Cola de Conciliación Rápida — {nombre_empresa} (1 Supervisor vs {num_operadores} Operadores)")
 
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     c = conn.cursor()
-    c.execute("SELECT * FROM ordenes_v3 ORDER BY id DESC")
+    c.execute("SELECT * FROM ordenes_v4 ORDER BY id DESC")
     ordenes = [dict(row) for row in c.fetchall()]
     conn.close()
 
@@ -732,7 +843,7 @@ with tab2:
                                 conn = sqlite3.connect(DB_PATH)
                                 c = conn.cursor()
                                 c.execute("""
-                                    UPDATE ordenes_v3 
+                                    UPDATE ordenes_v4 
                                     SET estado = 'APROBADO', numeros_asignados = ?, hash_seguridad = ?
                                     WHERE id = ?
                                 """, (nums_str, firma, orden["id"]))
@@ -742,13 +853,15 @@ with tab2:
                         if st.button("❌ Rechazar", key=f"rec_{orden['id']}", use_container_width=True):
                             conn = sqlite3.connect(DB_PATH)
                             c = conn.cursor()
-                            c.execute("UPDATE ordenes_v3 SET estado = 'RECHAZADO' WHERE id = ?", (orden["id"],))
+                            c.execute("UPDATE ordenes_v4 SET estado = 'RECHAZADO' WHERE id = ?", (orden["id"],))
                             conn.commit()
                             conn.close()
                             st.rerun()
                     elif orden["estado"] == "APROBADO":
                         st.success(f"APROBADO\nNúmeros: {orden['numeros_asignados']}")
-                        img_bytes = generar_imagen_ticket(orden, nombre_empresa, premio_rifa, loteria_ref)
+                        img_bytes = generar_imagen_ticket(
+                            orden, nombre_empresa, premio_rifa, loteria_ref, triples_ref, fecha_sorteo, hora_sorteo
+                        )
                         st.download_button(
                             label="⬇️ Descargar Ticket QR",
                             data=img_bytes,
@@ -762,7 +875,12 @@ with tab2:
 
                 if orden["estado"] == "APROBADO":
                     with st.expander("🎟️ Ver Ticket Digital Generado (Con Código QR)"):
-                        st.image(generar_imagen_ticket(orden, nombre_empresa, premio_rifa, loteria_ref), width=640)
+                        st.image(
+                            generar_imagen_ticket(
+                                orden, nombre_empresa, premio_rifa, loteria_ref, triples_ref, fecha_sorteo, hora_sorteo
+                            ),
+                            width=660
+                        )
 
 # ==============================================================================
 # PESTAÑA 3: PORTAL DE TRANSPARENCIA PARA COMPRADORES
@@ -776,7 +894,7 @@ with tab3:
         conn.row_factory = sqlite3.Row
         c = conn.cursor()
         c.execute("""
-            SELECT * FROM ordenes_v3 
+            SELECT * FROM ordenes_v4 
             WHERE (cliente_cedula LIKE ? OR cliente_telefono LIKE ?)
               AND estado = 'APROBADO'
         """, (f"%{busqueda.strip()}%", f"%{busqueda.strip()}%"))
@@ -786,7 +904,12 @@ with tab3:
         if resultados:
             for r in resultados:
                 st.success(f"✅ **{r['cliente_nombre']}** ({r['codigo_orden']}) — Boletos confirmados: **{r['numeros_asignados']}**")
-                st.image(generar_imagen_ticket(r, nombre_empresa, premio_rifa, loteria_ref), width=600)
+                st.image(
+                    generar_imagen_ticket(
+                        r, nombre_empresa, premio_rifa, loteria_ref, triples_ref, fecha_sorteo, hora_sorteo
+                    ),
+                    width=620
+                )
         else:
             st.warning("No se encontraron boletos aprobados con ese dato.")
 
@@ -795,10 +918,10 @@ with tab3:
 # ==============================================================================
 with tab4:
     st.subheader(f"📘 Manual Operativo del Supervisor — {nombre_empresa}")
-    st.markdown("""
+    st.markdown(f"""
     ### 1. ¿Cómo funciona la operación automatizada?
-    En lugar de tener 5 teléfonos atendiendo chats y anotando números a mano desde los Estados de WhatsApp, el **Agente de Inteligencia Artificial** recibe los mensajes de los clientes las 24 horas:
-    * Calcula automáticamente si aplica tarifa individual (**1 × $55**) o promoción (**2 o más × $50 c/u**).
+    En lugar de tener **{num_operadores} teléfonos** atendiendo chats y anotando números a mano desde los Estados de WhatsApp, el **Agente de Inteligencia Artificial** recibe los mensajes de los clientes las 24 horas:
+    * Calcula automáticamente si aplica tarifa individual (**1 × ${precio_1_ticket:.0f}**) o promoción (**2 o más × ${precio_promo_2:.0f} c/u**).
     * Convierte el monto exacto a **Bolívares (Pago Móvil)** o **Pesos Colombianos (Nequi/Bancolombia)**.
     * Lee la foto del comprobante bancario y llena sola la ficha del cliente en la **Pestaña 2**.
 
