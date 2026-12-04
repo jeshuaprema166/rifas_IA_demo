@@ -54,39 +54,40 @@ st.markdown("""
         text-align: center;
     }
     .empresa-titulo {
-        font-size: 32px;
+        font-size: 34px;
         font-weight: 800;
         margin: 0;
         line-height: 1.15;
         color: #ffffff;
     }
     .empresa-eslogan {
-        font-size: 20px;
+        font-size: 21px;
         font-weight: 600;
         color: #fde68a;
-        margin-top: 4px;
+        margin-top: 5px;
     }
     .empresa-rif-ciudad {
-        font-size: 15.5px;
-        font-weight: 500;
-        color: #f1f5f9;
+        font-size: 17px;
+        font-weight: 600;
+        color: #f8fafc;
         margin-top: 8px;
     }
     .empresa-tlfs {
-        font-size: 15.5px;
-        font-weight: 600;
+        font-size: 17px;
+        font-weight: 700;
         color: #93c5fd;
-        margin-top: 3px;
+        margin-top: 4px;
     }
     .sorteo-banner {
-        background-color: rgba(255, 255, 255, 0.12);
-        border: 1px solid rgba(253, 230, 138, 0.45);
-        border-radius: 8px;
-        padding: 10px 14px;
-        margin-top: 12px;
-        font-size: 14.5px;
+        background-color: rgba(255, 255, 255, 0.14);
+        border: 1.5px solid rgba(253, 230, 138, 0.55);
+        border-radius: 10px;
+        padding: 12px 16px;
+        margin-top: 14px;
+        font-size: 17.5px;
+        font-weight: 500;
         color: #ffffff;
-        line-height: 1.5;
+        line-height: 1.6;
     }
     .dato-orden {
         font-size: 16.5px;
@@ -138,7 +139,6 @@ def obtener_fuente(tamano: int, negrita: bool = False):
 def texto_seguro(texto: str, soporta_unicode: bool) -> str:
     if soporta_unicode:
         return texto
-    # Respaldo solo si el servidor carece de fuentes TrueType
     reemplazos = {"—": "-", "•": "*", "–": "-"}
     for k, v in reemplazos.items():
         texto = texto.replace(k, v)
@@ -418,11 +418,9 @@ def analizar_comprobante_ia(api_key: str, imagen: Image.Image, monto_bs: float, 
 # ==============================================================================
 def generar_imagen_ticket(orden: dict, empresa: str, premio_rifa: str, loteria: str, triples: str, fecha_s: str, hora_s: str) -> bytes:
     ancho, alto = 840, 470
-    # Fondo pastel crema cálido que armoniza con cabecera azul real y acentos dorados
     img = Image.new("RGB", (ancho, alto), color=(255, 251, 235))
     draw = ImageDraw.Draw(img)
 
-    # Marco exterior dorado y cabecera azul marino elegante
     draw.rectangle([10, 10, ancho - 10, alto - 10], outline=(217, 119, 6), width=4)
     draw.rectangle([10, 10, ancho - 10, 106], fill=(30, 58, 138))
     draw.line([10, 106, ancho - 10, 106], fill=(245, 158, 11), width=4)
@@ -433,7 +431,6 @@ def generar_imagen_ticket(orden: dict, empresa: str, premio_rifa: str, loteria: 
     font_sm, _ = obtener_fuente(13, negrita=False)
     font_num, _ = obtener_fuente(24, negrita=True)
 
-    # Cabecera del boleto
     t_cabecera = texto_seguro(f"{empresa.upper()} — BOLETO OFICIAL", u_ok)
     t_subcab1 = texto_seguro(f"Sorteo de: {premio_rifa[:58]}", u_ok)
     t_subcab2 = texto_seguro(f"Lotería: {loteria} | {triples} | {fecha_s} ({hora_s})", u_ok)
@@ -442,7 +439,6 @@ def generar_imagen_ticket(orden: dict, empresa: str, premio_rifa: str, loteria: 
     draw.text((26, 50), t_subcab1, fill=(255, 255, 255), font=font_sm)
     draw.text((26, 74), t_subcab2, fill=(191, 219, 254), font=font_sm)
 
-    # Datos del participante en tinta oscura de alta legibilidad sobre pastel
     t_part = texto_seguro(f"PARTICIPANTE: {orden['cliente_nombre'].upper()}", u_ok)
     t_doc = texto_seguro(f"Cédula: {orden['cliente_cedula']}   |   Teléfono: {orden['cliente_telefono']}   |   Orden: {orden['codigo_orden']}", u_ok)
     t_pago = texto_seguro(f"Pago Validado: {orden['banco_origen']} (Ref: #{orden['referencia']})", u_ok)
@@ -451,7 +447,6 @@ def generar_imagen_ticket(orden: dict, empresa: str, premio_rifa: str, loteria: 
     draw.text((26, 152), t_doc, fill=(30, 41, 59), font=font_reg)
     draw.text((26, 180), t_pago, fill=(6, 95, 70), font=font_md)
 
-    # Caja interior azul cielo pastel para resaltar los números asignados
     draw.rectangle([26, 216, 565, 372], fill=(239, 246, 255), outline=(147, 197, 253), width=2)
     draw.text((42, 226), texto_seguro("TUS NÚMEROS DE LA SUERTE:", u_ok), fill=(30, 58, 138), font=font_md)
 
@@ -466,12 +461,10 @@ def generar_imagen_ticket(orden: dict, empresa: str, premio_rifa: str, loteria: 
     else:
         draw.text((42, 282), texto_nums, fill=(15, 23, 42), font=font_num)
 
-    # Pie con firma criptográfica en tinta gris pizarra oscura
     firma = orden.get("hash_seguridad") or "VALIDO-SATHYA"
     draw.text((26, 392), texto_seguro(f"Sello Digital de Seguridad: {firma[:28]}...", u_ok), fill=(71, 85, 105), font=font_sm)
     draw.text((26, 418), texto_seguro("Sistema RifaAI Pro • Tecnología Producciones e Inversiones Sathya", u_ok), fill=(30, 58, 138), font=font_sm)
 
-    # Código QR sobre tarjeta blanca limpia a la derecha
     draw.rectangle([588, 124, 808, 372], fill=(255, 255, 255), outline=(217, 119, 6), width=2)
     qr = qrcode.QRCode(box_size=6, border=2)
     qr.add_data(f"VALIDO|{empresa}|{orden['codigo_orden']}|{orden['cliente_cedula']}|{orden['numeros_asignados']}|{firma[:12]}")
@@ -586,29 +579,30 @@ init_db(total_numeros)
 
 # ==============================================================================
 # 1. CINTILLO AMARILLO DE AUTORÍA ARRIBA SOBRE TODO (EN 2 LÍNEAS)
-# 2. ENCABEZADO CORPORATIVO CENTRADO + DATOS COMPLETOS DEL SORTEO
+# 2. ENCABEZADO CORPORATIVO CENTRADO (SIN LÍNEAS EN BLANCO QUE ROMPAN EL HTML)
 # ==============================================================================
-eslogan_html = f"<div class='empresa-eslogan'>({eslogan_empresa.strip()})</div>" if eslogan_empresa.strip() else ""
+eslogan_limpio = eslogan_empresa.strip()
+bloque_eslogan = f'<div class="empresa-eslogan">({eslogan_limpio})</div>' if eslogan_limpio else ''
 
-st.markdown(f"""
-<div class="cintillo-autor">
-    <div>🎟️ RifaAI Pro — Automatización Inteligente de Rifas</div>
-    <div>Auditoría OCR + Control Antifraude • Producciones e Inversiones Sathya</div>
-</div>
-
-<div class="empresa-header">
-    <div class="empresa-titulo">{nombre_empresa}</div>
-    {eslogan_html}
-    <div class="empresa-rif-ciudad">RIF {rif_empresa} - {ubicacion_empresa}</div>
-    <div class="empresa-tlfs">Tlfs.: {tlf_empresa}</div>
-    <div class="sorteo-banner">
-        🏆 <b>Sorteo de:</b> {premio_rifa}<br>
-        🎱 <b>Por Lotería de:</b> {loteria_ref} &nbsp;|&nbsp; <b>Triples:</b> {triples_ref} &nbsp;|&nbsp;
-        📅 <b>Fecha:</b> {fecha_sorteo} &nbsp;|&nbsp; ⏰ <b>Hora:</b> {hora_sorteo} &nbsp;|&nbsp;
-        🎟️ <b>Serie:</b> {total_numeros:,} Nros ({etiqueta_rango})
-    </div>
-</div>
-""", unsafe_allow_html=True)
+html_cabecera = (
+    '<div class="cintillo-autor">'
+    '<div>🎟️ RifaAI Pro — Automatización Inteligente de Rifas</div>'
+    '<div>Auditoría OCR + Control Antifraude • Producciones e Inversiones Sathya</div>'
+    '</div>'
+    '<div class="empresa-header">'
+    f'<div class="empresa-titulo">{nombre_empresa}</div>'
+    f'{bloque_eslogan}'
+    f'<div class="empresa-rif-ciudad">RIF {rif_empresa} - {ubicacion_empresa}</div>'
+    f'<div class="empresa-tlfs">Tlfs.: {tlf_empresa}</div>'
+    '<div class="sorteo-banner">'
+    f'🏆 <b>Sorteo de:</b> {premio_rifa}<br>'
+    f'🎱 <b>Por Lotería de:</b> {loteria_ref} &nbsp;|&nbsp; <b>Triples:</b> {triples_ref}<br>'
+    f'📅 <b>Fecha:</b> {fecha_sorteo} &nbsp;|&nbsp; ⏰ <b>Hora:</b> {hora_sorteo} &nbsp;|&nbsp; '
+    f'🎟️ <b>Sorteo:</b> {total_numeros:,} Nros.'
+    '</div>'
+    '</div>'
+)
+st.markdown(html_cabecera, unsafe_allow_html=True)
 
 conn = sqlite3.connect(DB_PATH)
 c = conn.cursor()
@@ -723,7 +717,7 @@ with tab1:
                 elif not archivo_capture and not modo_simulado:
                     st.warning("⚠️ Sube una imagen del comprobante o activa la casilla de simulación.")
                 else:
-                    with st.spinner("🤖 Extrayendo datos bancarios y verificando duplicados..."):
+                    with st.spinner("🤖 Extrayendo datos bancarios de la imagen y verificando duplicados..."):
                         try:
                             if archivo_capture:
                                 img_pil = Image.open(archivo_capture)
@@ -823,7 +817,7 @@ with tab2:
                 with c2:
                     st.markdown(
                         f"<div class='dato-orden'>"
-                        f"Banco leído: {orden['banco_origen']}<br>"
+                        f"Banco leído en imagen: {orden['banco_origen']}<br>"
                         f"Monto leído en Capture (IA): {orden['monto_detectado']:,.2f} {orden['moneda_pago']} &nbsp;|&nbsp; Ref: #{orden['referencia']}"
                         f"</div>"
                         f"<div class='auditoria-ia-box'>"
@@ -923,7 +917,7 @@ with tab4:
     En lugar de tener **{num_operadores} teléfonos** atendiendo chats y anotando números a mano desde los Estados de WhatsApp, el **Agente de Inteligencia Artificial** recibe los mensajes de los clientes las 24 horas:
     * Calcula automáticamente si aplica tarifa individual (**1 × ${precio_1_ticket:.0f}**) o promoción (**2 o más × ${precio_promo_2:.0f} c/u**).
     * Convierte el monto exacto a **Bolívares (Pago Móvil)** o **Pesos Colombianos (Nequi/Bancolombia)**.
-    * Lee la foto del comprobante bancario y llena sola la ficha del cliente en la **Pestaña 2**.
+    * Lee directamente en la foto del comprobante bancario los datos de pago y llena sola la ficha del cliente en la **Pestaña 2**.
 
     **Tu única labor como Supervisor** es confirmar en el teléfono bancario de la empresa que el dinero cayó en la cuenta y pulsar **«✅ Aprobar y Emitir Ticket»**.
 
@@ -931,7 +925,7 @@ with tab4:
 
     ### 2. Guía Rápida del Semáforo de Seguridad
     * 🟢 **SEMÁFORO VERDE (Aprobación Rápida):**  
-      La IA leyó el comprobante, verificó que el monto coincide con los boletos pedidos, la fecha es de hoy y la referencia nunca ha sido utilizada. *Acción: Confirma en tu banco y pulsa Aprobar.*
+      La IA leyó la imagen del comprobante, verificó que el monto coincide con los boletos pedidos, la fecha es de hoy y la referencia nunca ha sido utilizada. *Acción: Confirma en tu banco y pulsa Aprobar.*
     * 🟡 **SEMÁFORO AMARILLO (Revisión Visual):**  
       La imagen tiene algo de brillo o hay una pequeña diferencia por redondeo cambiario (en Bs o Pesos COP). *Acción: Verifica el monto exacto acreditado en tu banco antes de aprobar.*
     * 🔴 **SEMÁFORO ROJO (Bloqueo Antifraude):**  
