@@ -433,12 +433,12 @@ def generar_imagen_ticket(orden: dict, empresa: str, premio_rifa: str, loteria: 
     draw.line([10, 128, ancho - 10, 128], fill=(245, 158, 11), width=4)
 
     font_cab_titulo, u_ok = obtener_fuente(26, negrita=True)
-    font_cab_linea1, _ = obtener_fuente(17, negrita=True)
-    font_cab_linea2, _ = obtener_fuente(16, negrita=True)
+    font_cab_linea1, _ = obtener_fuente(18, negrita=True)
+    font_cab_linea2, _ = obtener_fuente(18, negrita=True)
 
     font_md, _ = obtener_fuente(18, negrita=True)
-    font_reg, _ = obtener_fuente(16, negrita=False)
-    font_sm, _ = obtener_fuente(13, negrita=False)
+    font_reg, _ = obtener_fuente(17, negrita=False)
+    font_sm, _ = obtener_fuente(15, negrita=False)
     font_num, _ = obtener_fuente(26, negrita=True)
 
     # Textos centrados y nítidos dentro de la banda azul
