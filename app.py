@@ -846,7 +846,7 @@ with tab2:
                 with c3:
                     st.write("")
                     if orden["estado"] == "EN_REVISION":
-                        if st.button("✅ Aprobar y Emitir Ticket", key=f"apr_{orden['id']}", type="primary", use_container_width=True):
+                        if st.button("✅ Aprobar y Emitir Ticket", key=f"apr_{orden['id']}", type="primary", use_container_width=True, disabled=(orden["semaforo"] == "ROJO")):
                             nums = asignar_boletos_atomico(orden["id"], orden["cantidad_tickets"])
                             if nums:
                                 nums_str = ",".join(nums)
