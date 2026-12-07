@@ -84,13 +84,13 @@ st.markdown("""
         border-radius: 10px;
         padding: 12px 16px;
         margin-top: 14px;
-        font-size: 17.5px;
+        font-size: 18.5px;
         font-weight: 500;
         color: #ffffff;
         line-height: 1.6;
     }
     .dato-orden {
-        font-size: 16.5px;
+        font-size: 17.5px;
         color: #111827;
         margin-bottom: 6px;
         line-height: 1.45;
@@ -100,7 +100,7 @@ st.markdown("""
         border-left: 4px solid #2563eb;
         padding: 10px 12px;
         border-radius: 6px;
-        font-size: 16px;
+        font-size: 16.5px;
         font-weight: 600;
         color: #000000 !important;
         margin-top: 8px;
