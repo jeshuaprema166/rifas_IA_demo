@@ -765,6 +765,8 @@ with tab1:
                             if verificar_referencia_duplicada(ref_detectada):
                                 semaforo = "ROJO"
                                 motivo = f"ALERTA DE FRAUDE: La referencia #{ref_detectada} ya fue registrada anteriormente en el sistema."
+                                resultado_ia["semaforo"] = "ROJO"
+                                resultado_ia["motivo_alerta"] = motivo
 
                             codigo_orden = f"ORD-{random.randint(1000, 9999)}"
                             conn = sqlite3.connect(DB_PATH)
@@ -794,8 +796,11 @@ with tab1:
                                 st.error(f"🔴 **SEMÁFORO ROJO — Orden {codigo_orden} bloqueada por seguridad**")
 
                             st.json(resultado_ia)
-                            st.info("👉 Pasa ahora a la **Pestaña 2 (Panel Supervisor)** para aprobar el pago en 1 clic.")
-
+                            if semaforo == "ROJO":
+                                st.warning("🛑 Orden bloqueada por duplicidad. En la **Pestaña 2 (Panel Supervisor)** aparecerá con el botón de aprobación deshabilitado para su rechazo.")
+                            else:
+                                st.info("👉 Pasa ahora a la **Pestaña 2 (Panel Supervisor)** para aprobar el pago en 1 clic.")
+                                
                         except Exception as e:
                             st.error(f"Error al procesar con la IA: {e}")
 
