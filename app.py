@@ -109,7 +109,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ==============================================================================
-# UTILIDADES DE FUENTES UNICODE (EVITA ERRORES CON ACENTOS EN BOLETOS PNG)
+# UTILIDADES DE FUENTES UNICODE Y CENTRADO EN IMÁGENES
 # ==============================================================================
 def obtener_fuente(tamano: int, negrita: bool = False):
     rutas_bold = [
@@ -146,6 +146,12 @@ def texto_seguro(texto: str, soporta_unicode: bool) -> str:
         c for c in unicodedata.normalize("NFD", texto)
         if unicodedata.category(c) != "Mn"
     )
+
+def dibujar_texto_centrado(draw: ImageDraw.ImageDraw, ancho_lienzo: int, y: int, texto: str, fuente, color):
+    caja = draw.textbbox((0, 0), texto, font=fuente)
+    ancho_texto = caja[2] - caja[0]
+    x = max(20, (ancho_lienzo - ancho_texto) // 2)
+    draw.text((x, y), texto, fill=color, font=fuente)
 
 # ==============================================================================
 # CÁLCULO DE TARIFA ESCALONADA (1 x $55 | 2+ x $50 c/u)
@@ -414,41 +420,48 @@ def analizar_comprobante_ia(api_key: str, imagen: Image.Image, monto_bs: float, 
     return json.loads(response.text)
 
 # ==============================================================================
-# GENERADOR DE BOLETO DIGITAL PNG EN TONOS PASTEL CON ACENTOS CORREGIDOS
+# GENERADOR DE BOLETO DIGITAL PNG (BANDA AZUL CENTRADA Y DE ALTA LEGIBILIDAD)
 # ==============================================================================
 def generar_imagen_ticket(orden: dict, empresa: str, premio_rifa: str, loteria: str, triples: str, fecha_s: str, hora_s: str) -> bytes:
-    ancho, alto = 840, 470
+    ancho, alto = 860, 495
     img = Image.new("RGB", (ancho, alto), color=(255, 251, 235))
     draw = ImageDraw.Draw(img)
 
+    # Marco exterior dorado y banda superior azul marino ampliada
     draw.rectangle([10, 10, ancho - 10, alto - 10], outline=(217, 119, 6), width=4)
-    draw.rectangle([10, 10, ancho - 10, 106], fill=(30, 58, 138))
-    draw.line([10, 106, ancho - 10, 106], fill=(245, 158, 11), width=4)
+    draw.rectangle([10, 10, ancho - 10, 128], fill=(30, 58, 138))
+    draw.line([10, 128, ancho - 10, 128], fill=(245, 158, 11), width=4)
 
-    font_lg, u_ok = obtener_fuente(23, negrita=True)
-    font_md, _ = obtener_fuente(17, negrita=True)
-    font_reg, _ = obtener_fuente(15, negrita=False)
+    font_cab_titulo, u_ok = obtener_fuente(26, negrita=True)
+    font_cab_linea1, _ = obtener_fuente(17, negrita=True)
+    font_cab_linea2, _ = obtener_fuente(16, negrita=True)
+
+    font_md, _ = obtener_fuente(18, negrita=True)
+    font_reg, _ = obtener_fuente(16, negrita=False)
     font_sm, _ = obtener_fuente(13, negrita=False)
-    font_num, _ = obtener_fuente(24, negrita=True)
+    font_num, _ = obtener_fuente(26, negrita=True)
 
+    # Textos centrados y nítidos dentro de la banda azul
     t_cabecera = texto_seguro(f"{empresa.upper()} — BOLETO OFICIAL", u_ok)
-    t_subcab1 = texto_seguro(f"Sorteo de: {premio_rifa[:58]}", u_ok)
-    t_subcab2 = texto_seguro(f"Lotería: {loteria} | {triples} | {fecha_s} ({hora_s})", u_ok)
+    t_subcab1 = texto_seguro(f"Sorteo de: {premio_rifa[:62]}", u_ok)
+    t_subcab2 = texto_seguro(f"Lotería: {loteria}  |  {triples}  |  {fecha_s} ({hora_s})", u_ok)
 
-    draw.text((26, 18), t_cabecera, fill=(254, 243, 199), font=font_lg)
-    draw.text((26, 50), t_subcab1, fill=(255, 255, 255), font=font_sm)
-    draw.text((26, 74), t_subcab2, fill=(191, 219, 254), font=font_sm)
+    dibujar_texto_centrado(draw, ancho, 20, t_cabecera, font_cab_titulo, (254, 243, 199))
+    dibujar_texto_centrado(draw, ancho, 60, t_subcab1, font_cab_linea1, (255, 255, 255))
+    dibujar_texto_centrado(draw, ancho, 90, t_subcab2, font_cab_linea2, (191, 219, 254))
 
+    # Datos del participante
     t_part = texto_seguro(f"PARTICIPANTE: {orden['cliente_nombre'].upper()}", u_ok)
     t_doc = texto_seguro(f"Cédula: {orden['cliente_cedula']}   |   Teléfono: {orden['cliente_telefono']}   |   Orden: {orden['codigo_orden']}", u_ok)
     t_pago = texto_seguro(f"Pago Validado: {orden['banco_origen']} (Ref: #{orden['referencia']})", u_ok)
 
-    draw.text((26, 122), t_part, fill=(15, 23, 42), font=font_md)
-    draw.text((26, 152), t_doc, fill=(30, 41, 59), font=font_reg)
-    draw.text((26, 180), t_pago, fill=(6, 95, 70), font=font_md)
+    draw.text((28, 144), t_part, fill=(15, 23, 42), font=font_md)
+    draw.text((28, 174), t_doc, fill=(30, 41, 59), font=font_reg)
+    draw.text((28, 203), t_pago, fill=(6, 95, 70), font=font_md)
 
-    draw.rectangle([26, 216, 565, 372], fill=(239, 246, 255), outline=(147, 197, 253), width=2)
-    draw.text((42, 226), texto_seguro("TUS NÚMEROS DE LA SUERTE:", u_ok), fill=(30, 58, 138), font=font_md)
+    # Caja interior azul cielo pastel para resaltar los números asignados
+    draw.rectangle([28, 240, 580, 396], fill=(239, 246, 255), outline=(147, 197, 253), width=2)
+    draw.text((44, 250), texto_seguro("TUS NÚMEROS DE LA SUERTE:", u_ok), fill=(30, 58, 138), font=font_md)
 
     nums = orden["numeros_asignados"].split(",")
     texto_nums = "   ".join([f"[{n}]" for n in nums])
@@ -456,22 +469,24 @@ def generar_imagen_ticket(orden: dict, empresa: str, premio_rifa: str, loteria: 
         mitad = len(nums) // 2
         linea1 = "  ".join([f"[{n}]" for n in nums[:mitad]])
         linea2 = "  ".join([f"[{n}]" for n in nums[mitad:]])
-        draw.text((42, 264), linea1, fill=(15, 23, 42), font=font_num)
-        draw.text((42, 308), linea2, fill=(15, 23, 42), font=font_num)
+        draw.text((44, 288), linea1, fill=(15, 23, 42), font=font_num)
+        draw.text((44, 332), linea2, fill=(15, 23, 42), font=font_num)
     else:
-        draw.text((42, 282), texto_nums, fill=(15, 23, 42), font=font_num)
+        draw.text((44, 306), texto_nums, fill=(15, 23, 42), font=font_num)
 
+    # Pie con firma criptográfica
     firma = orden.get("hash_seguridad") or "VALIDO-SATHYA"
-    draw.text((26, 392), texto_seguro(f"Sello Digital de Seguridad: {firma[:28]}...", u_ok), fill=(71, 85, 105), font=font_sm)
-    draw.text((26, 418), texto_seguro("Sistema RifaAI Pro • Tecnología Producciones e Inversiones Sathya", u_ok), fill=(30, 58, 138), font=font_sm)
+    draw.text((28, 416), texto_seguro(f"Sello Digital de Seguridad: {firma[:28]}...", u_ok), fill=(71, 85, 105), font=font_sm)
+    draw.text((28, 442), texto_seguro("Sistema RifaAI Pro • Tecnología Producciones e Inversiones Sathya", u_ok), fill=(30, 58, 138), font=font_sm)
 
-    draw.rectangle([588, 124, 808, 372], fill=(255, 255, 255), outline=(217, 119, 6), width=2)
+    # Código QR sobre tarjeta blanca a la derecha
+    draw.rectangle([604, 146, 826, 396], fill=(255, 255, 255), outline=(217, 119, 6), width=2)
     qr = qrcode.QRCode(box_size=6, border=2)
     qr.add_data(f"VALIDO|{empresa}|{orden['codigo_orden']}|{orden['cliente_cedula']}|{orden['numeros_asignados']}|{firma[:12]}")
     qr.make(fit=True)
-    qr_img = qr.make_image(fill_color="black", back_color="white").resize((196, 196))
-    img.paste(qr_img, (600, 134))
-    draw.text((612, 342), texto_seguro("ESCANEA PARA VERIFICAR", u_ok), fill=(180, 83, 9), font=font_sm)
+    qr_img = qr.make_image(fill_color="black", back_color="white").resize((198, 198))
+    img.paste(qr_img, (616, 156))
+    draw.text((626, 365), texto_seguro("ESCANEA PARA VERIFICAR", u_ok), fill=(180, 83, 9), font=font_sm)
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -873,7 +888,7 @@ with tab2:
                             generar_imagen_ticket(
                                 orden, nombre_empresa, premio_rifa, loteria_ref, triples_ref, fecha_sorteo, hora_sorteo
                             ),
-                            width=660
+                            width=680
                         )
 
 # ==============================================================================
@@ -902,7 +917,7 @@ with tab3:
                     generar_imagen_ticket(
                         r, nombre_empresa, premio_rifa, loteria_ref, triples_ref, fecha_sorteo, hora_sorteo
                     ),
-                    width=620
+                    width=640
                 )
         else:
             st.warning("No se encontraron boletos aprobados con ese dato.")
