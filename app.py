@@ -84,13 +84,13 @@ st.markdown("""
         border-radius: 10px;
         padding: 12px 16px;
         margin-top: 14px;
-        font-size: 18.5px;
+        font-size: 17.5px;
         font-weight: 500;
         color: #ffffff;
         line-height: 1.6;
     }
     .dato-orden {
-        font-size: 17.5px;
+        font-size: 16.5px;
         color: #111827;
         margin-bottom: 6px;
         line-height: 1.45;
@@ -100,7 +100,7 @@ st.markdown("""
         border-left: 4px solid #2563eb;
         padding: 10px 12px;
         border-radius: 6px;
-        font-size: 16.5px;
+        font-size: 16px;
         font-weight: 600;
         color: #000000 !important;
         margin-top: 8px;
@@ -380,7 +380,7 @@ def generar_capture_muestra(monto_bs: float, empresa: str) -> bytes:
     return buf.getvalue()
 
 # ==============================================================================
-# MOTOR DE INTELIGENCIA ARTIFICIAL (GEMINI FLASH MULTIMODAL)
+# MOTOR DE INTELIGENCIA ARTIFICIAL (GEMINI 3.5 FLASH LITE MULTIMODAL)
 # ==============================================================================
 def analizar_comprobante_ia(api_key: str, imagen: Image.Image, monto_bs: float, monto_cop: float, monto_usd: float) -> dict:
     prompt = f"""
@@ -408,9 +408,9 @@ def analizar_comprobante_ia(api_key: str, imagen: Image.Image, monto_bs: float, 
         "motivo_alerta": "Explicacion breve del diagnostico en español"
     }}
     """
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key.strip())
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=[imagen, prompt],
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
@@ -433,12 +433,12 @@ def generar_imagen_ticket(orden: dict, empresa: str, premio_rifa: str, loteria: 
     draw.line([10, 128, ancho - 10, 128], fill=(245, 158, 11), width=4)
 
     font_cab_titulo, u_ok = obtener_fuente(26, negrita=True)
-    font_cab_linea1, _ = obtener_fuente(18, negrita=True)
-    font_cab_linea2, _ = obtener_fuente(18, negrita=True)
+    font_cab_linea1, _ = obtener_fuente(17, negrita=True)
+    font_cab_linea2, _ = obtener_fuente(16, negrita=True)
 
     font_md, _ = obtener_fuente(18, negrita=True)
-    font_reg, _ = obtener_fuente(17, negrita=False)
-    font_sm, _ = obtener_fuente(15, negrita=False)
+    font_reg, _ = obtener_fuente(16, negrita=False)
+    font_sm, _ = obtener_fuente(13, negrita=False)
     font_num, _ = obtener_fuente(26, negrita=True)
 
     # Textos centrados y nítidos dentro de la banda azul
@@ -559,8 +559,10 @@ with st.sidebar:
 
     st.divider()
     st.markdown("## ⚙️ Conexión IA y Demo")
+    clave_secreta = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
     api_key = st.text_input(
         "🔑 API Key Google Gemini",
+        value=clave_secreta,
         type="password",
         help="Opcional en modo demo. Úsala para leer captures reales con IA."
     )
