@@ -105,6 +105,16 @@ st.markdown("""
         color: #000000 !important;
         margin-top: 8px;
     }
+    .cuentas-box {
+        background-color: #f8fafc;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 12px 14px;
+        font-size: 15px;
+        color: #0f172a;
+        margin-bottom: 12px;
+        line-height: 1.55;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -166,7 +176,7 @@ def formatear_numero_ticket(indice: int, total_numeros: int) -> str:
     return f"{indice:0{digitos}d}"
 
 # ==============================================================================
-# CAPA DE BASE DE DATOS (SQLITE CON BLOQUEO DE DUPLICADOS)
+# CAPA DE BASE DE DATOS (SQLITE CON BLOQUEO DE DUPLICADOS Y CUENTAS RECEPTORAS)
 # ==============================================================================
 def init_db(total_numeros: int = 1000):
     conn = sqlite3.connect(DB_PATH)
@@ -205,6 +215,39 @@ def init_db(total_numeros: int = 1000):
         )
     """)
 
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS cuentas_receptoras (
+            id INTEGER PRIMARY KEY,
+            pm_activo INTEGER DEFAULT 1,
+            pm_banco TEXT,
+            pm_rif TEXT,
+            pm_telefono TEXT,
+            pm_titular TEXT,
+            cop_activo INTEGER DEFAULT 1,
+            cop_metodo TEXT,
+            cop_cuenta TEXT,
+            cop_titular TEXT,
+            usd_activo INTEGER DEFAULT 1,
+            usd_metodo TEXT,
+            usd_cuenta TEXT,
+            usd_titular TEXT
+        )
+    """)
+
+    c.execute("SELECT COUNT(*) FROM cuentas_receptoras WHERE id = 1")
+    if c.fetchone()[0] == 0:
+        c.execute("""
+            INSERT INTO cuentas_receptoras (
+                id, pm_activo, pm_banco, pm_rif, pm_telefono, pm_titular,
+                cop_activo, cop_metodo, cop_cuenta, cop_titular,
+                usd_activo, usd_metodo, usd_cuenta, usd_titular
+            ) VALUES (
+                1, 1, '0134 - Banesco', 'J-00000000-0', '0414-7015053', 'Galíndez Motos',
+                1, 'Nequi / Bancolombia', '300-1234567', 'Galíndez Motos',
+                1, 'Zelle / Binance Pay', 'pagos@galindezmotos.com', 'Galíndez Motos'
+            )
+        """)
+
     c.execute("SELECT COUNT(*) FROM boletos_v4")
     actuales = c.fetchone()[0]
     if actuales != total_numeros:
@@ -212,6 +255,32 @@ def init_db(total_numeros: int = 1000):
         numeros = [(formatear_numero_ticket(i, total_numeros), "DISPONIBLE", None) for i in range(total_numeros)]
         c.executemany("INSERT INTO boletos_v4 (numero, estado, orden_id) VALUES (?, ?, ?)", numeros)
 
+    conn.commit()
+    conn.close()
+
+def obtener_cuentas_receptoras() -> dict:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    c.execute("SELECT * FROM cuentas_receptoras WHERE id = 1")
+    row = c.fetchone()
+    conn.close()
+    return dict(row) if row else {}
+
+def guardar_cuentas_receptoras(datos: dict):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("""
+        UPDATE cuentas_receptoras SET
+            pm_activo = ?, pm_banco = ?, pm_rif = ?, pm_telefono = ?, pm_titular = ?,
+            cop_activo = ?, cop_metodo = ?, cop_cuenta = ?, cop_titular = ?,
+            usd_activo = ?, usd_metodo = ?, usd_cuenta = ?, usd_titular = ?
+        WHERE id = 1
+    """, (
+        int(datos["pm_activo"]), datos["pm_banco"], datos["pm_rif"], datos["pm_telefono"], datos["pm_titular"],
+        int(datos["cop_activo"]), datos["cop_metodo"], datos["cop_cuenta"], datos["cop_titular"],
+        int(datos["usd_activo"]), datos["usd_metodo"], datos["usd_cuenta"], datos["usd_titular"]
+    ))
     conn.commit()
     conn.close()
 
@@ -268,7 +337,7 @@ def cargar_escenarios_demo(precio_1: float, precio_promo: float, tasa_bcv: float
         "ORD-1001", "María Fernanda Gómez", "V-19.234.567", "0414-7123456",
         2, m1_usd, m1_usd * tasa_bcv, m1_usd * tasa_cop,
         "Banco de Venezuela (0102)", "VES", round(m1_usd * tasa_bcv, 2), "894512", hoy,
-        "VERDE", "Comprobante nítido, monto exacto (Promo 2 x $100) y referencia única.", ahora
+        "VERDE", "Comprobante nítido, monto exacto (Promo 2 x $100) y cuenta receptora verificada.", ahora
     ))
     conn.commit()
     c.execute("SELECT id FROM ordenes_v4 WHERE codigo_orden = 'ORD-1001'")
@@ -293,7 +362,7 @@ def cargar_escenarios_demo(precio_1: float, precio_promo: float, tasa_bcv: float
         "ORD-1002", "José Gregorio Zambrano", "V-15.876.543", "0424-7654321",
         1, m2_usd, m2_usd * tasa_bcv, m2_usd * tasa_cop,
         "Banesco (0134)", "VES", round(m2_usd * tasa_bcv, 2), "452109", hoy,
-        "VERDE", "Pago Móvil validado: monto exacto ($55 USD) y fecha de hoy.", ahora
+        "VERDE", "Pago Móvil validado: monto exacto ($55 USD), cuenta destino oficial y fecha de hoy.", ahora
     ))
 
     # Caso 3: Semáforo AMARILLO (3 tickets en $150 USD por Nequi Pesos COP con ligera variación)
@@ -333,79 +402,106 @@ def cargar_escenarios_demo(precio_1: float, precio_promo: float, tasa_bcv: float
     conn.close()
 
 # ==============================================================================
-# GENERADOR DE CAPTURE DE PAGO MÓVIL DE MUESTRA (PARA PRUEBAS EN VIVO)
+# GENERADOR DE CAPTURE DE PAGO MÓVIL DE MUESTRA (USA LA CUENTA RECEPTORA ACTIVA)
 # ==============================================================================
-def generar_capture_muestra(monto_bs: float, empresa: str) -> bytes:
-    ancho, alto = 430, 690
+def generar_capture_muestra(monto_bs: float, empresa: str, cuentas: dict) -> bytes:
+    ancho, alto = 430, 725
     img = Image.new("RGB", (ancho, alto), color=(248, 250, 252))
     draw = ImageDraw.Draw(img)
 
     draw.rectangle([0, 0, ancho, 92], fill=(180, 20, 45))
     f_tit, u_ok = obtener_fuente(20, negrita=True)
     f_sub, _ = obtener_fuente(14, negrita=False)
-    f_val, _ = obtener_fuente(17, negrita=True)
+    f_val, _ = obtener_fuente(16, negrita=True)
     f_big, _ = obtener_fuente(26, negrita=True)
 
     draw.text((25, 22), texto_seguro("COMPROBANTE PAGO MÓVIL", u_ok), fill=(255, 255, 255), font=f_tit)
     draw.text((25, 54), texto_seguro("Banco de Venezuela • Operación Exitosa", u_ok), fill=(255, 220, 220), font=f_sub)
 
-    draw.rectangle([20, 112, ancho - 20, 630], fill=(255, 255, 255), outline=(203, 213, 225), width=2)
-    draw.text((40, 135), "MONTO TRANSFERIDO:", fill=(100, 116, 139), font=f_sub)
-    draw.text((40, 160), f"Bs. {monto_bs:,.2f}", fill=(22, 163, 74), font=f_big)
+    draw.rectangle([20, 112, ancho - 20, 675], fill=(255, 255, 255), outline=(203, 213, 225), width=2)
+    draw.text((40, 130), "MONTO TRANSFERIDO:", fill=(100, 116, 139), font=f_sub)
+    draw.text((40, 152), f"Bs. {monto_bs:,.2f}", fill=(22, 163, 74), font=f_big)
 
     ref_demo = f"{random.randint(100000, 999999)}"
     fecha_hoy = datetime.now().strftime("%d/%m/%Y %H:%M")
+
+    banco_dest = cuentas.get("pm_banco") or "0134 - Banesco"
+    tlf_dest = cuentas.get("pm_telefono") or "0414-7015053"
+    titular_dest = cuentas.get("pm_titular") or empresa[:28]
 
     campos = [
         ("Nro. de Referencia:", ref_demo),
         ("Fecha y Hora:", fecha_hoy),
         ("Banco Origen:", "0102 - Banco de Venezuela"),
-        ("Banco Destino:", "0134 - Banesco"),
-        ("Beneficiario:", empresa[:28]),
-        ("Concepto:", "Tickets Sorteo Diciembre"),
+        ("Banco Destino:", banco_dest[:32]),
+        ("Teléfono Destino:", tlf_dest),
+        ("Beneficiario:", titular_dest[:30]),
+        ("Concepto:", "Tickets Sorteo Oficial"),
         ("Estado:", "APROBADO / LIQUIDADO")
     ]
 
-    y = 225
+    y = 212
     for etiqueta, valor in campos:
-        draw.line([40, y - 10, ancho - 40, y - 10], fill=(226, 232, 240), width=1)
+        draw.line([40, y - 8, ancho - 40, y - 8], fill=(226, 232, 240), width=1)
         draw.text((40, y), texto_seguro(etiqueta, u_ok), fill=(100, 116, 139), font=f_sub)
-        draw.text((40, y + 20), texto_seguro(valor, u_ok), fill=(15, 23, 42), font=f_val)
+        draw.text((40, y + 18), texto_seguro(valor, u_ok), fill=(15, 23, 42), font=f_val)
         y += 55
 
-    draw.text((45, 648), texto_seguro("Imagen de prueba OCR • RifaAI Pro", u_ok), fill=(100, 116, 139), font=f_sub)
+    draw.text((45, 692), texto_seguro("Imagen de prueba OCR • RifaAI Pro", u_ok), fill=(100, 116, 139), font=f_sub)
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
 
 # ==============================================================================
-# MOTOR DE INTELIGENCIA ARTIFICIAL (GEMINI 3.5 FLASH LITE MULTIMODAL)
+# MOTOR DE INTELIGENCIA ARTIFICIAL (CONECTADO A LAS CUENTAS RECEPTORAS)
 # ==============================================================================
-def analizar_comprobante_ia(api_key: str, imagen: Image.Image, monto_bs: float, monto_cop: float, monto_usd: float) -> dict:
+def analizar_comprobante_ia(api_key: str, imagen: Image.Image, monto_bs: float, monto_cop: float, monto_usd: float, cuentas: dict) -> dict:
+    lista_cuentas = []
+    if cuentas.get("pm_activo"):
+        lista_cuentas.append(
+            f"- Bolívares (VES / Pago Móvil): Banco {cuentas.get('pm_banco')}, Teléfono {cuentas.get('pm_telefono')}, RIF {cuentas.get('pm_rif')}, Titular: {cuentas.get('pm_titular')}"
+        )
+    if cuentas.get("cop_activo"):
+        lista_cuentas.append(
+            f"- Pesos Colombianos (COP): {cuentas.get('cop_metodo')}, Cuenta/Celular {cuentas.get('cop_cuenta')}, Titular: {cuentas.get('cop_titular')}"
+        )
+    if cuentas.get("usd_activo"):
+        lista_cuentas.append(
+            f"- Dólares (USD): {cuentas.get('usd_metodo')}, Cuenta/Correo {cuentas.get('usd_cuenta')}, Titular: {cuentas.get('usd_titular')}"
+        )
+    texto_cuentas_oficiales = "\n".join(lista_cuentas) if lista_cuentas else "No especificadas"
+
     prompt = f"""
     Eres un auditor financiero experto en comprobantes bancarios de Venezuela y Colombia (Pago Móvil, transferencias, Zelle, Binance, Nequi, Bancolombia).
-    Analiza la imagen adjunta y compárala contra los montos esperados de esta orden (tolerancia +-2%):
-    - Si pagó en Bolívares (VES): {monto_bs:.2f} Bs
-    - Si pagó en Pesos Colombianos (COP): {monto_cop:,.0f} COP
-    - Si pagó en Dólares (USD / Zelle / Binance): ${monto_usd:.2f} USD
+    Analiza la imagen adjunta y verifica DOS condiciones críticas:
+
+    1. MONTO ESPERADO (tolerancia +-2%):
+       - Si pagó en Bolívares (VES): {monto_bs:.2f} Bs
+       - Si pagó en Pesos Colombianos (COP): {monto_cop:,.0f} COP
+       - Si pagó en Dólares (USD / Zelle / Binance): ${monto_usd:.2f} USD
+
+    2. CUENTAS RECEPTORAS OFICIALES AUTORIZADAS (El dinero debe haber sido enviado a alguna de estas cuentas):
+{texto_cuentas_oficiales}
+
     Fecha de referencia actual: {date.today().isoformat()}.
 
     Extrae los datos y clasifica el riesgo en un semáforo:
-    - "VERDE": Es un comprobante bancario legítimo, nítido, el monto coincide con alguna de las monedas esperadas y tiene número de referencia visible.
-    - "AMARILLO": Imagen algo borrosa o monto con ligera diferencia, requiere revisión visual del supervisor.
-    - "ROJO": No es un comprobante de pago, la referencia está cortada/ilegible, muestra operación fallida o el monto es muy inferior.
+    - "VERDE": Es un comprobante bancario legítimo, nítido, el monto coincide con alguna de las monedas esperadas, tiene número de referencia visible y el destino (banco, teléfono, cuenta o titular) coincide con nuestras cuentas receptoras oficiales (o no las contradice).
+    - "AMARILLO": Imagen algo borrosa, monto con ligera diferencia o destino parcialmente visible que requiere revisión visual del supervisor.
+    - "ROJO": No es un comprobante de pago, la referencia está cortada/ilegible, muestra operación fallida, el monto es muy inferior o el pago fue enviado a un destinatario/cuenta diferente a nuestras cuentas receptoras oficiales.
 
     Responde ÚNICAMENTE con un JSON válido con esta estructura exacta:
     {{
         "es_comprobante_valido": true,
         "banco_origen": "Nombre del banco o billetera",
+        "destino_detectado": "Banco, telefono o titular receptor leido en la imagen",
         "moneda_detectada": "VES",
         "monto_detectado": 0.00,
         "referencia_bancaria": "Ultimos 6 a 8 digitos",
         "fecha_comprobante": "YYYY-MM-DD",
         "semaforo": "VERDE",
-        "motivo_alerta": "Explicacion breve del diagnostico en español"
+        "motivo_alerta": "Explicacion breve del diagnostico en español incluyendo verificacion de cuenta receptora"
     }}
     """
     client = genai.Client(api_key=api_key.strip())
@@ -593,6 +689,7 @@ with st.sidebar:
         st.rerun()
 
 init_db(total_numeros)
+cuentas_activas = obtener_cuentas_receptoras()
 
 # ==============================================================================
 # 1. CINTILLO AMARILLO DE AUTORÍA ARRIBA SOBRE TODO (EN 2 LÍNEAS)
@@ -664,13 +761,14 @@ with fila2_col2:
 st.divider()
 
 # ==============================================================================
-# PESTAÑAS PRINCIPALES
+# PESTAÑAS PRINCIPALES (5 PESTAÑAS)
 # ==============================================================================
-tab1, tab2, tab3, tab4 = st.tabs([
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "📱 1. Simulador Cliente",
     "🚦 2. Panel Supervisor (1-Clic)",
     "🔍 3. Buscador Público",
-    "📘 4. Manual del Supervisor"
+    "📘 4. Manual del Supervisor",
+    "⚙️ 5. Cuentas y WhatsApp"
 ])
 
 # ==============================================================================
@@ -705,7 +803,24 @@ with tab1:
                 f"• Nequi / Bancolombia: **`{monto_total_cop:,.0f} COP`**"
             )
 
-            capture_muestra_bytes = generar_capture_muestra(monto_total_bs, nombre_empresa)
+            # Mostrar cuentas receptoras activas al participante
+            lineas_cuentas_html = ["<b>🏦 Cuentas Receptoras Oficiales (Configuradas en Pestaña 5):</b>"]
+            if cuentas_activas.get("pm_activo"):
+                lineas_cuentas_html.append(
+                    f"• <b>Pago Móvil (Bs):</b> {cuentas_activas.get('pm_banco')} | Tlf: <b>{cuentas_activas.get('pm_telefono')}</b> | RIF: {cuentas_activas.get('pm_rif')} ({cuentas_activas.get('pm_titular')})"
+                )
+            if cuentas_activas.get("cop_activo"):
+                lineas_cuentas_html.append(
+                    f"• <b>Pesos (COP):</b> {cuentas_activas.get('cop_metodo')} | Cuenta: <b>{cuentas_activas.get('cop_cuenta')}</b> ({cuentas_activas.get('cop_titular')})"
+                )
+            if cuentas_activas.get("usd_activo"):
+                lineas_cuentas_html.append(
+                    f"• <b>Dólares (USD):</b> {cuentas_activas.get('usd_metodo')} | <b>{cuentas_activas.get('usd_cuenta')}</b> ({cuentas_activas.get('usd_titular')})"
+                )
+            if len(lineas_cuentas_html) > 1:
+                st.markdown(f"<div class='cuentas-box'>{'<br>'.join(lineas_cuentas_html)}</div>", unsafe_allow_html=True)
+
+            capture_muestra_bytes = generar_capture_muestra(monto_total_bs, nombre_empresa, cuentas_activas)
             st.download_button(
                 label="📥 Descargar Capture Pago Móvil de Muestra (Para probar subida)",
                 data=capture_muestra_bytes,
@@ -734,7 +849,7 @@ with tab1:
                 elif not archivo_capture and not modo_simulado:
                     st.warning("⚠️ Sube una imagen del comprobante o activa la casilla de simulación.")
                 else:
-                    with st.spinner("🤖 Extrayendo datos bancarios de la imagen y verificando duplicados..."):
+                    with st.spinner("🤖 Extrayendo datos bancarios, verificando cuenta receptora y duplicados..."):
                         try:
                             if archivo_capture:
                                 img_pil = Image.open(archivo_capture)
@@ -742,18 +857,19 @@ with tab1:
 
                             if api_key and GENAI_DISPONIBLE and archivo_capture and not modo_simulado:
                                 resultado_ia = analizar_comprobante_ia(
-                                    api_key, img_pil, monto_total_bs, monto_total_cop, monto_total_usd
+                                    api_key, img_pil, monto_total_bs, monto_total_cop, monto_total_usd, cuentas_activas
                                 )
                             else:
                                 resultado_ia = {
                                     "es_comprobante_valido": True,
                                     "banco_origen": "Banco de Venezuela (0102)",
+                                    "destino_detectado": f"{cuentas_activas.get('pm_banco')} ({cuentas_activas.get('pm_titular')})",
                                     "moneda_detectada": "VES",
                                     "monto_detectado": round(monto_total_bs, 2),
                                     "referencia_bancaria": str(random.randint(100000, 999999)),
                                     "fecha_comprobante": date.today().isoformat(),
                                     "semaforo": "VERDE",
-                                    "motivo_alerta": f"Monto exacto (${monto_total_usd:.0f} USD), fecha de hoy y referencia única."
+                                    "motivo_alerta": f"Monto exacto (${monto_total_usd:.0f} USD), cuenta receptora oficial verificada y referencia única."
                                 }
 
                             ref_detectada = str(resultado_ia.get("referencia_bancaria", ""))
@@ -797,10 +913,10 @@ with tab1:
 
                             st.json(resultado_ia)
                             if semaforo == "ROJO":
-                                st.warning("🛑 Orden bloqueada por duplicidad. En la **Pestaña 2 (Panel Supervisor)** aparecerá con el botón de aprobación deshabilitado para su rechazo.")
+                                st.warning("🛑 Orden bloqueada por seguridad. En la **Pestaña 2 (Panel Supervisor)** aparecerá con el botón de aprobación deshabilitado para su rechazo.")
                             else:
                                 st.info("👉 Pasa ahora a la **Pestaña 2 (Panel Supervisor)** para aprobar el pago en 1 clic.")
-                                
+
                         except Exception as e:
                             st.error(f"Error al procesar con la IA: {e}")
 
@@ -939,7 +1055,7 @@ with tab4:
     En lugar de tener **{num_operadores} teléfonos** atendiendo chats y anotando números a mano desde los Estados de WhatsApp, el **Agente de Inteligencia Artificial** recibe los mensajes de los clientes las 24 horas:
     * Calcula automáticamente si aplica tarifa individual (**1 × ${precio_1_ticket:.0f}**) o promoción (**2 o más × ${precio_promo_2:.0f} c/u**).
     * Convierte el monto exacto a **Bolívares (Pago Móvil)** o **Pesos Colombianos (Nequi/Bancolombia)**.
-    * Lee directamente en la foto del comprobante bancario los datos de pago y llena sola la ficha del cliente en la **Pestaña 2**.
+    * Lee directamente en la foto del comprobante bancario los datos de pago, verifica que la transferencia se haya enviado a una de tus **Cuentas Receptoras Oficiales** (Pestaña 5) y llena sola la ficha del cliente en la **Pestaña 2**.
 
     **Tu única labor como Supervisor** es confirmar en el teléfono bancario de la empresa que el dinero cayó en la cuenta y pulsar **«✅ Aprobar y Emitir Ticket»**.
 
@@ -947,12 +1063,145 @@ with tab4:
 
     ### 2. Guía Rápida del Semáforo de Seguridad
     * 🟢 **SEMÁFORO VERDE (Aprobación Rápida):**  
-      La IA leyó la imagen del comprobante, verificó que el monto coincide con los boletos pedidos, la fecha es de hoy y la referencia nunca ha sido utilizada. *Acción: Confirma en tu banco y pulsa Aprobar.*
+      La IA leyó la imagen del comprobante, verificó que el monto coincide con los boletos pedidos, la cuenta receptora es oficial, la fecha es de hoy y la referencia nunca ha sido utilizada. *Acción: Confirma en tu banco y pulsa Aprobar.*
     * 🟡 **SEMÁFORO AMARILLO (Revisión Visual):**  
       La imagen tiene algo de brillo o hay una pequeña diferencia por redondeo cambiario (en Bs o Pesos COP). *Acción: Verifica el monto exacto acreditado en tu banco antes de aprobar.*
     * 🔴 **SEMÁFORO ROJO (Bloqueo Antifraude):**  
-      El sistema detectó que **ese número de referencia ya fue usado en otra orden**, que el capture es falso o que la operación falló. *Acción: Pulsa **«❌ Rechazar»** para liberar esos números de inmediato.*
+      El sistema detectó que **ese número de referencia ya fue usado en otra orden**, que el dinero se transfirió a otra cuenta distinta a las oficiales, que el capture es falso o que la operación falló. El botón de aprobación queda bloqueado; *Acción: Pulsa **«❌ Rechazar»** para descartar la orden.*
 
     ---
     *Sistema desarrollado por **Producciones e Inversiones Sathya** — Prof. Jesús Pulido.*
     """)
+
+# ==============================================================================
+# PESTAÑA 5: CONFIGURACIÓN DE CUENTAS RECEPTORAS Y PLANTILLAS WHATSAPP (1-CLIC)
+# ==============================================================================
+with tab5:
+    st.subheader("🏦 1. Configuración de Cuentas Receptoras Oficiales")
+    st.info("🛡️ **Conectado al Filtro Antifraude IA:** Gemini verificará automáticamente que los comprobantes recibidos hayan sido enviados a alguna de las cuentas activas aquí registradas.")
+
+    with st.form("form_cuentas_receptoras"):
+        col_c1, col_c2, col_c3 = st.columns(3, gap="medium")
+
+        with col_c1:
+            st.markdown("#### 🇻🇪 Pago Móvil / Banco (Bs)")
+            pm_activo = st.checkbox("Activar Pago Móvil (Bs)", value=bool(cuentas_activas.get("pm_activo", 1)))
+            pm_banco = st.text_input("Banco Receptor", value=cuentas_activas.get("pm_banco", "0134 - Banesco"))
+            pm_rif = st.text_input("RIF / Cédula Titular", value=cuentas_activas.get("pm_rif", "J-00000000-0"))
+            pm_telefono = st.text_input("Teléfono Pago Móvil", value=cuentas_activas.get("pm_telefono", "0414-7015053"))
+            pm_titular = st.text_input("Nombre del Comercio / Titular", value=cuentas_activas.get("pm_titular", "Galíndez Motos"))
+
+        with col_c2:
+            st.markdown("#### 🇨🇴 Pesos Colombianos (COP)")
+            cop_activo = st.checkbox("Activar Cuenta COP", value=bool(cuentas_activas.get("cop_activo", 1)))
+            cop_metodo = st.text_input("Plataforma / Banco COP", value=cuentas_activas.get("cop_metodo", "Nequi / Bancolombia"))
+            cop_cuenta = st.text_input("Número de Cuenta / Celular", value=cuentas_activas.get("cop_cuenta", "300-1234567"))
+            cop_titular = st.text_input("Titular Cuenta COP", value=cuentas_activas.get("cop_titular", "Galíndez Motos"))
+
+        with col_c3:
+            st.markdown("#### 💵 Dólares (USD)")
+            usd_activo = st.checkbox("Activar Cuenta USD", value=bool(cuentas_activas.get("usd_activo", 1)))
+            usd_metodo = st.text_input("Plataforma USD", value=cuentas_activas.get("usd_metodo", "Zelle / Binance Pay"))
+            usd_cuenta = st.text_input("Correo / ID Binance", value=cuentas_activas.get("usd_cuenta", "pagos@galindezmotos.com"))
+            usd_titular = st.text_input("Titular Cuenta USD", value=cuentas_activas.get("usd_titular", "Galíndez Motos"))
+
+        btn_guardar_cuentas = st.form_submit_button("💾 Guardar Cuentas Receptoras", type="primary", use_container_width=True)
+        if btn_guardar_cuentas:
+            guardar_cuentas_receptoras({
+                "pm_activo": pm_activo,
+                "pm_banco": pm_banco.strip(),
+                "pm_rif": pm_rif.strip(),
+                "pm_telefono": pm_telefono.strip(),
+                "pm_titular": pm_titular.strip(),
+                "cop_activo": cop_activo,
+                "cop_metodo": cop_metodo.strip(),
+                "cop_cuenta": cop_cuenta.strip(),
+                "cop_titular": cop_titular.strip(),
+                "usd_activo": usd_activo,
+                "usd_metodo": usd_metodo.strip(),
+                "usd_cuenta": usd_cuenta.strip(),
+                "usd_titular": usd_titular.strip()
+            })
+            st.success("✅ Cuentas receptoras actualizadas y conectadas al auditor IA.")
+            st.rerun()
+
+    st.divider()
+    st.subheader("💬 2. Generador de Respuestas Automáticas para WhatsApp (Copiar en 1-Clic)")
+    st.markdown("Estos mensajes se actualizan solos con los datos del sorteo activo y sus cuentas receptoras. **Toca el icono de copiar** en la esquina superior derecha de cada recuadro y pégalo en **WhatsApp Business → Respuestas rápidas**.")
+
+    url_portal = st.text_input(
+        "🔗 Enlace web de tu Portal de Registro / Consulta (para incluirlo en los mensajes):",
+        value="https://rifasiademo-le9zdhsy56anlxmtlpj26p.streamlit.app"
+    )
+
+    # Construir bloque de cuentas activas para WhatsApp
+    bloque_cuentas_wa = []
+    if cuentas_activas.get("pm_activo"):
+        bloque_cuentas_wa.append(
+            f"🇻🇪 *PAGO MÓVIL (Bolívares)*\n"
+            f"• Banco: {cuentas_activas.get('pm_banco')}\n"
+            f"• Teléfono: {cuentas_activas.get('pm_telefono')}\n"
+            f"• RIF/CI: {cuentas_activas.get('pm_rif')}\n"
+            f"• Titular: {cuentas_activas.get('pm_titular')}"
+        )
+    if cuentas_activas.get("cop_activo"):
+        bloque_cuentas_wa.append(
+            f"🇨🇴 *PESOS COLOMBIANOS (COP)*\n"
+            f"• Medio: {cuentas_activas.get('cop_metodo')}\n"
+            f"• Cuenta: {cuentas_activas.get('cop_cuenta')}\n"
+            f"• Titular: {cuentas_activas.get('cop_titular')}"
+        )
+    if cuentas_activas.get("usd_activo"):
+        bloque_cuentas_wa.append(
+            f"💵 *DÓLARES (USD)*\n"
+            f"• Medio: {cuentas_activas.get('usd_metodo')}\n"
+            f"• Cuenta: {cuentas_activas.get('usd_cuenta')}\n"
+            f"• Titular: {cuentas_activas.get('usd_titular')}"
+        )
+    texto_cuentas_wa = "\n\n".join(bloque_cuentas_wa) if bloque_cuentas_wa else "⚠️ Configura al menos una cuenta receptora arriba."
+
+    # Plantilla 1: Bienvenida e Información del Sorteo
+    plantilla_bienvenida = (
+        f"¡Hola! 👋 Bienvenido a *{nombre_empresa}* ({eslogan_empresa})\n\n"
+        f"🎟️ *SORTEO OFICIAL:* {premio_rifa}\n"
+        f"🎱 *Lotería:* {loteria_ref} | {triples_ref}\n"
+        f"📅 *Fecha:* {fecha_sorteo} — ⏰ *Hora:* {hora_sorteo}\n"
+        f"🔢 *Emisión:* {total_numeros:,} números (Rango {etiqueta_rango})\n\n"
+        f"💰 *VALOR DE LOS BOLETOS:*\n"
+        f"• 1 Boleto: *${precio_1_ticket:.0f} USD* ({precio_1_ticket * tasa_bcv:,.2f} Bs | {precio_1_ticket * tasa_cop:,.0f} COP)\n"
+        f"• Promo 2 o más boletos: *${precio_promo_2:.0f} USD c/u* ({precio_promo_2 * tasa_bcv:,.2f} Bs c/u | {precio_promo_2 * tasa_cop:,.0f} COP c/u)\n\n"
+        f"👉 *Indícanos cuántos boletos deseas* o registra tu pago directamente en nuestro portal oficial:\n"
+        f"{url_portal}"
+    )
+
+    # Plantilla 2: Cuentas Receptoras y Pasos de Pago
+    plantilla_cuentas = (
+        f"🏦 *CUENTAS OFICIALES AUTORIZADAS — {nombre_empresa.upper()}*\n\n"
+        f"{texto_cuentas_wa}\n\n"
+        f"📸 *PASOS PARA VALIDAR TU COMPRA:*\n"
+        f"1️⃣ Realiza tu transferencia exacta a cualquiera de nuestras cuentas oficiales.\n"
+        f"2️⃣ Envíanos por aquí (o sube en el portal) el *capture legible del comprobante* junto con:\n"
+        f"   • Nombre y Apellido\n"
+        f"   • Cédula de Identidad\n"
+        f"   • Cantidad de boletos\n\n"
+        f"⚡ Nuestro sistema auditará tu pago al instante y te enviará tu *Ticket Digital con Código QR*."
+    )
+
+    # Plantilla 3: Entrega de Boleto Digital Aprobado
+    plantilla_entrega = (
+        f"✅ *¡PAGO VALIDADO CON ÉXITO! — {nombre_empresa.upper()}*\n\n"
+        f"Estimado(a) participante, tu compra para el sorteo de *{premio_rifa}* ha sido aprobada.\n\n"
+        f"🎟️ Adjunto te enviamos tu *Boleto Oficial con Código QR* y sello digital de seguridad.\n"
+        f"🔍 También puedes verificar tus números en cualquier momento en nuestro *Buscador Público*:\n"
+        f"{url_portal}\n\n"
+        f"🍀 ¡Muchísima suerte el *{fecha_sorteo}* a las *{hora_sorteo}*!"
+    )
+
+    st.markdown("#### 📌 Plantilla 1: Mensaje de Bienvenida e Información del Sorteo (Atajo `/sorteo`)")
+    st.code(plantilla_bienvenida, language=None)
+
+    st.markdown("#### 📌 Plantilla 2: Cuentas Receptoras e Instrucciones de Pago (Atajo `/cuentas`)")
+    st.code(plantilla_cuentas, language=None)
+
+    st.markdown("#### 📌 Plantilla 3: Confirmación y Entrega de Ticket Oficial (Atajo `/boleto`)")
+    st.code(plantilla_entrega, language=None)
