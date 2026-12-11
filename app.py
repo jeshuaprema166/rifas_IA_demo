@@ -5,10 +5,17 @@ import random
 import hashlib
 import io
 import os
+import re
 import unicodedata
-from datetime import datetime, date
+from datetime import datetime, date, time, timezone, timedelta
 from PIL import Image, ImageDraw, ImageFont
 import qrcode
+
+try:
+    from zoneinfo import ZoneInfo
+    TZ_VENEZUELA = ZoneInfo("America/Caracas")
+except Exception:
+    TZ_VENEZUELA = timezone(timedelta(hours=-4))
 
 try:
     from google import genai
@@ -29,7 +36,7 @@ st.set_page_config(
 
 DB_PATH = "rifas_galindez_demo_v4.db"
 
-# Estilos CSS personalizados para cabecera corporativa, cintillo y tarjetas
+# Estilos CSS personalizados para cabecera corporativa, cintillo, tarjetas y chat WhatsApp
 st.markdown("""
 <style>
     .cintillo-autor {
@@ -115,12 +122,198 @@ st.markdown("""
         margin-bottom: 12px;
         line-height: 1.55;
     }
+    .estado-horario-activo {
+        background-color: #dcfce7;
+        border: 1.5px solid #16a34a;
+        color: #14532d;
+        padding: 12px 16px;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 700;
+        margin: 10px 0 14px 0;
+    }
+    .estado-horario-fuera {
+        background-color: #ffedd5;
+        border: 1.5px solid #ea580c;
+        color: #7c2d12;
+        padding: 12px 16px;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 700;
+        margin: 10px 0 14px 0;
+    }
+    .estado-horario-pausa {
+        background-color: #fef3c7;
+        border: 1.5px solid #d97706;
+        color: #78350f;
+        padding: 12px 16px;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 700;
+        margin: 10px 0 14px 0;
+    }
+    .vigilancia-badge {
+        background-color: #eff6ff;
+        border: 1px solid #93c5fd;
+        color: #1e3a8a;
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-size: 13.5px;
+        font-weight: 600;
+        display: inline-block;
+        margin-bottom: 8px;
+    }
+    /* Estilos Simulador Visual de WhatsApp */
+    .wa-phone-frame {
+        max-width: 680px;
+        margin: 12px auto 18px auto;
+        border-radius: 16px;
+        overflow: hidden;
+        border: 2px solid #cbd5e1;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .wa-topbar {
+        background-color: #075e54;
+        color: #ffffff;
+        padding: 12px 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .wa-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background-color: #128c7e;
+        border: 1.5px solid #a7f3d0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 18px;
+        color: #ffffff;
+        flex-shrink: 0;
+    }
+    .wa-contact-name {
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.2;
+        color: #ffffff;
+    }
+    .wa-contact-status {
+        font-size: 12.5px;
+        color: #a7f3d0;
+        margin-top: 2px;
+    }
+    .wa-chat-body {
+        background-color: #efeae2;
+        background-image: radial-gradient(#d6cfc2 0.8px, transparent 0.8px);
+        background-size: 16px 16px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .wa-date-pill {
+        align-self: center;
+        background-color: #e1f3fb;
+        color: #475569;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 4px 12px;
+        border-radius: 8px;
+        box-shadow: 0 1px 1px rgba(0,0,0,0.06);
+    }
+    .wa-bubble-client {
+        align-self: flex-start;
+        background-color: #ffffff;
+        color: #111b21;
+        padding: 9px 13px;
+        border-radius: 0 12px 12px 12px;
+        max-width: 82%;
+        font-size: 14.5px;
+        line-height: 1.45;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+    .wa-bubble-system {
+        align-self: flex-end;
+        background-color: #d9fdd3;
+        color: #111b21;
+        padding: 10px 14px;
+        border-radius: 12px 0 12px 12px;
+        max-width: 88%;
+        font-size: 14.5px;
+        line-height: 1.48;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+    .wa-meta-client {
+        font-size: 11px;
+        color: #667781;
+        text-align: right;
+        margin-top: 4px;
+    }
+    .wa-meta-system {
+        font-size: 11px;
+        color: #667781;
+        text-align: right;
+        margin-top: 5px;
+    }
+    .wa-checks {
+        color: #53bdeb;
+        font-weight: 800;
+        margin-left: 3px;
+    }
+    .wa-attachment-tag {
+        background-color: #f0f2f5;
+        border-left: 3px solid #25d366;
+        padding: 6px 10px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #3b4a54;
+        margin-bottom: 6px;
+    }
 </style>
 """, unsafe_allow_html=True)
 
 # ==============================================================================
-# UTILIDADES DE FUENTES UNICODE Y CENTRADO EN IMÁGENES
+# UTILIDADES DE FUENTES UNICODE, HORARIOS, FORMATEO WHATSAPP Y CENTRADO
 # ==============================================================================
+def formatear_hora_12h(t_obj: time, incluir_segundos: bool = False) -> str:
+    hora_12 = t_obj.hour % 12 or 12
+    sufijo = "AM" if t_obj.hour < 12 else "PM"
+    if incluir_segundos:
+        return f"{hora_12}:{t_obj.minute:02d}:{t_obj.second:02d} {sufijo}"
+    return f"{hora_12}:{t_obj.minute:02d} {sufijo}"
+
+def obtener_hora_venezuela() -> datetime:
+    return datetime.now(TZ_VENEZUELA)
+
+def evaluar_estado_horario(hora_apertura: time, hora_cierre: time, modo_selector: str) -> tuple:
+    ahora_ve = obtener_hora_venezuela()
+    hora_actual = ahora_ve.time()
+
+    if "Forzar: En Horario" in modo_selector:
+        return "EN_HORARIO", ahora_ve, "Manual del Supervisor"
+    elif "Forzar: Fuera de Horario" in modo_selector:
+        return "FUERA_HORARIO", ahora_ve, "Manual del Supervisor"
+    elif "Pausa Temporal" in modo_selector:
+        return "PAUSA_TEMPORAL", ahora_ve, "Manual del Supervisor"
+
+    if hora_apertura <= hora_cierre:
+        en_turno = hora_apertura <= hora_actual <= hora_cierre
+    else:
+        en_turno = hora_actual >= hora_apertura or hora_actual <= hora_cierre
+
+    estado = "EN_HORARIO" if en_turno else "FUERA_HORARIO"
+    return estado, ahora_ve, "Automático (Reloj Venezuela UTC-4)"
+
+def wa_a_html(texto: str) -> str:
+    seguro = texto.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    seguro = re.sub(r"\*(.+?)\*", r"<b>\1</b>", seguro)
+    return seguro.replace("\n", "<br>")
+
 def obtener_fuente(tamano: int, negrita: bool = False):
     rutas_bold = [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -718,45 +911,73 @@ html_cabecera = (
 )
 st.markdown(html_cabecera, unsafe_allow_html=True)
 
-conn = sqlite3.connect(DB_PATH)
-c = conn.cursor()
-c.execute("SELECT COUNT(*) FROM boletos_v4 WHERE estado = 'PAGADO'")
-vendidos = c.fetchone()[0]
-c.execute("SELECT COUNT(*) FROM ordenes_v4 WHERE estado = 'EN_REVISION'")
-pendientes = c.fetchone()[0]
-c.execute("SELECT COALESCE(SUM(monto_esperado_usd), 0) FROM ordenes_v4 WHERE estado = 'APROBADO'")
-recaudado_usd = c.fetchone()[0]
-conn.close()
+# ==============================================================================
+# INTERRUPTOR DE MODO VIGILANCIA EN VIVO Y PANEL DE MÉTRICAS AUTO-ACTUALIZABLE
+# ==============================================================================
+modo_vigilancia = st.toggle(
+    "📡 Modo Vigilancia en Vivo (Auto-actualizar cada 15s)",
+    value=False,
+    help="Actívalo para monitorear ventas y órdenes entrantes en tiempo real sin tocar la pantalla. Apágalo mientras escribes o editas datos."
+)
 
-rec_bs = recaudado_usd * tasa_bcv
-rec_cop = recaudado_usd * tasa_cop
-ahorro_pct = round((1 - (1 / num_operadores)) * 100)
+intervalo_refresco = "15s" if modo_vigilancia else None
 
-# Cuadrícula 2x2 para visualización horizontal perfecta sin recortes
-fila1_col1, fila1_col2 = st.columns(2)
-with fila1_col1:
-    st.metric(
-        label=f"Boletos Vendidos (Rango {etiqueta_rango})",
-        value=f"{vendidos:,} / {total_numeros:,}"
-    )
-with fila1_col2:
-    st.metric(
-        label="Órdenes por Aprobar (Semáforo)",
-        value=f"{pendientes}"
+def _renderizar_metricas_contenido():
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT COUNT(*) FROM boletos_v4 WHERE estado = 'PAGADO'")
+    vendidos = c.fetchone()[0]
+    c.execute("SELECT COUNT(*) FROM ordenes_v4 WHERE estado = 'EN_REVISION'")
+    pendientes = c.fetchone()[0]
+    c.execute("SELECT COALESCE(SUM(monto_esperado_usd), 0) FROM ordenes_v4 WHERE estado = 'APROBADO'")
+    recaudado_usd = c.fetchone()[0]
+    conn.close()
+
+    rec_bs = recaudado_usd * tasa_bcv
+    rec_cop = recaudado_usd * tasa_cop
+    ahorro_pct = round((1 - (1 / num_operadores)) * 100)
+
+    hora_sync_ve = formatear_hora_12h(obtener_hora_venezuela().time(), incluir_segundos=True)
+    estado_texto = "🟢 Vigilancia activa (refresco cada 15s)" if modo_vigilancia else "⏸️ Actualización manual"
+    st.markdown(
+        f"<div class='vigilancia-badge'>{estado_texto} &nbsp;|&nbsp; "
+        f"🕒 Última actualización (Hora Venezuela): <b>{hora_sync_ve}</b></div>",
+        unsafe_allow_html=True
     )
 
-fila2_col1, fila2_col2 = st.columns(2)
-with fila2_col1:
-    st.metric(
-        label="Recaudación Validada",
-        value=f"${recaudado_usd:,.2f} USD"
-    )
-    st.markdown(f"<span style='color:#1f2937; font-size:15px;'>({rec_bs:,.2f} Bs / {rec_cop:,.0f} COP)</span>", unsafe_allow_html=True)
-with fila2_col2:
-    st.metric(
-        label="Ahorro Operativo Estimado",
-        value=f"{ahorro_pct}% (1 vs {num_operadores} Operadores)"
-    )
+    # Cuadrícula 2x2 para visualización horizontal perfecta sin recortes
+    fila1_col1, fila1_col2 = st.columns(2)
+    with fila1_col1:
+        st.metric(
+            label=f"Boletos Vendidos (Rango {etiqueta_rango})",
+            value=f"{vendidos:,} / {total_numeros:,}"
+        )
+    with fila1_col2:
+        st.metric(
+            label="Órdenes por Aprobar (Semáforo)",
+            value=f"{pendientes}"
+        )
+
+    fila2_col1, fila2_col2 = st.columns(2)
+    with fila2_col1:
+        st.metric(
+            label="Recaudación Validada",
+            value=f"${recaudado_usd:,.2f} USD"
+        )
+        st.markdown(f"<span style='color:#1f2937; font-size:15px;'>({rec_bs:,.2f} Bs / {rec_cop:,.0f} COP)</span>", unsafe_allow_html=True)
+    with fila2_col2:
+        st.metric(
+            label="Ahorro Operativo Estimado",
+            value=f"{ahorro_pct}% (1 vs {num_operadores} Operadores)"
+        )
+
+if hasattr(st, "fragment"):
+    @st.fragment(run_every=intervalo_refresco)
+    def bloque_metricas_vivo():
+        _renderizar_metricas_contenido()
+    bloque_metricas_vivo()
+else:
+    _renderizar_metricas_contenido()
 
 st.divider()
 
@@ -767,7 +988,7 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "📱 1. Simulador Cliente",
     "🚦 2. Panel Supervisor (1-Clic)",
     "🔍 3. Buscador Público",
-    "📘 4. Manual del Supervisor",
+    "📘 4. Manuales de Uso",
     "⚙️ 5. Cuentas y WhatsApp"
 ])
 
@@ -921,98 +1142,115 @@ with tab1:
                             st.error(f"Error al procesar con la IA: {e}")
 
 # ==============================================================================
-# PESTAÑA 2: PANEL DEL ÚNICO SUPERVISOR (APROBACIÓN EN 1 CLIC)
+# PESTAÑA 2: PANEL DEL ÚNICO SUPERVISOR (CON AUTO-REFRESCO EN MODO VIGILANCIA)
 # ==============================================================================
 with tab2:
     st.subheader(f"🚦 Cola de Conciliación Rápida — {nombre_empresa} (1 Supervisor vs {num_operadores} Operadores)")
 
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    c = conn.cursor()
-    c.execute("SELECT * FROM ordenes_v4 ORDER BY id DESC")
-    ordenes = [dict(row) for row in c.fetchall()]
-    conn.close()
+    def _renderizar_cola_supervisor_contenido():
+        hora_cola_ve = formatear_hora_12h(obtener_hora_venezuela().time(), incluir_segundos=True)
+        if modo_vigilancia:
+            st.markdown(
+                f"<div class='vigilancia-badge'>📡 Cola sincronizada automáticamente cada 15s &nbsp;|&nbsp; "
+                f"🕒 Última revisión (Hora Venezuela): <b>{hora_cola_ve}</b></div>",
+                unsafe_allow_html=True
+            )
 
-    if not ordenes:
-        st.info("Aún no hay órdenes registradas. Usa el botón **'📥 Cargar 4 Escenarios de Prueba'** en el menú lateral o sube un comprobante en la Pestaña 1.")
-    else:
-        for orden in ordenes:
-            with st.container(border=True):
-                c1, c2, c3 = st.columns([2.2, 2.2, 1.4])
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        c = conn.cursor()
+        c.execute("SELECT * FROM ordenes_v4 ORDER BY id DESC")
+        ordenes = [dict(row) for row in c.fetchall()]
+        conn.close()
 
-                icono = "🟢" if orden["semaforo"] == "VERDE" else ("🟡" if orden["semaforo"] == "AMARILLO" else "🔴")
-                with c1:
-                    st.markdown(f"### {icono} {orden['codigo_orden']} — {orden['cliente_nombre']}")
-                    st.markdown(
-                        f"<div class='dato-orden'>"
-                        f"Cédula: {orden['cliente_cedula']} &nbsp;|&nbsp; Tel: {orden['cliente_telefono']}<br>"
-                        f"Solicita: {orden['cantidad_tickets']} boleto(s) &nbsp;|&nbsp; "
-                        f"Valor: ${orden['monto_esperado_usd']:,.2f} USD ({orden['monto_esperado_ves']:,.2f} Bs)"
-                        f"</div>",
-                        unsafe_allow_html=True
-                    )
+        if not ordenes:
+            st.info("Aún no hay órdenes registradas. Usa el botón **'📥 Cargar 4 Escenarios de Prueba'** en el menú lateral o sube un comprobante en la Pestaña 1.")
+        else:
+            for orden in ordenes:
+                with st.container(border=True):
+                    c1, c2, c3 = st.columns([2.2, 2.2, 1.4])
 
-                with c2:
-                    st.markdown(
-                        f"<div class='dato-orden'>"
-                        f"Banco leído en imagen: {orden['banco_origen']}<br>"
-                        f"Monto leído en Capture (IA): {orden['monto_detectado']:,.2f} {orden['moneda_pago']} &nbsp;|&nbsp; Ref: #{orden['referencia']}"
-                        f"</div>"
-                        f"<div class='auditoria-ia-box'>"
-                        f"Auditoría IA: {orden['motivo_alerta']}"
-                        f"</div>",
-                        unsafe_allow_html=True
-                    )
+                    icono = "🟢" if orden["semaforo"] == "VERDE" else ("🟡" if orden["semaforo"] == "AMARILLO" else "🔴")
+                    with c1:
+                        st.markdown(f"### {icono} {orden['codigo_orden']} — {orden['cliente_nombre']}")
+                        st.markdown(
+                            f"<div class='dato-orden'>"
+                            f"Cédula: {orden['cliente_cedula']} &nbsp;|&nbsp; Tel: {orden['cliente_telefono']}<br>"
+                            f"Solicita: {orden['cantidad_tickets']} boleto(s) &nbsp;|&nbsp; "
+                            f"Valor: ${orden['monto_esperado_usd']:,.2f} USD ({orden['monto_esperado_ves']:,.2f} Bs)"
+                            f"</div>",
+                            unsafe_allow_html=True
+                        )
 
-                with c3:
-                    st.write("")
-                    if orden["estado"] == "EN_REVISION":
-                        if st.button("✅ Aprobar y Emitir Ticket", key=f"apr_{orden['id']}", type="primary", use_container_width=True, disabled=(orden["semaforo"] == "ROJO")):
-                            nums = asignar_boletos_atomico(orden["id"], orden["cantidad_tickets"])
-                            if nums:
-                                nums_str = ",".join(nums)
-                                firma = hashlib.sha256(f"{orden['codigo_orden']}-{nums_str}-{nombre_empresa}".encode()).hexdigest()
+                    with c2:
+                        st.markdown(
+                            f"<div class='dato-orden'>"
+                            f"Banco leído en imagen: {orden['banco_origen']}<br>"
+                            f"Monto leído en Capture (IA): {orden['monto_detectado']:,.2f} {orden['moneda_pago']} &nbsp;|&nbsp; Ref: #{orden['referencia']}"
+                            f"</div>"
+                            f"<div class='auditoria-ia-box'>"
+                            f"Auditoría IA: {orden['motivo_alerta']}"
+                            f"</div>",
+                            unsafe_allow_html=True
+                        )
+
+                    with c3:
+                        st.write("")
+                        if orden["estado"] == "EN_REVISION":
+                            if st.button("✅ Aprobar y Emitir Ticket", key=f"apr_{orden['id']}", type="primary", use_container_width=True, disabled=(orden["semaforo"] == "ROJO")):
+                                nums = asignar_boletos_atomico(orden["id"], orden["cantidad_tickets"])
+                                if nums:
+                                    nums_str = ",".join(nums)
+                                    firma = hashlib.sha256(f"{orden['codigo_orden']}-{nums_str}-{nombre_empresa}".encode()).hexdigest()
+                                    conn = sqlite3.connect(DB_PATH)
+                                    c = conn.cursor()
+                                    c.execute("""
+                                        UPDATE ordenes_v4 
+                                        SET estado = 'APROBADO', numeros_asignados = ?, hash_seguridad = ?
+                                        WHERE id = ?
+                                    """, (nums_str, firma, orden["id"]))
+                                    conn.commit()
+                                    conn.close()
+                                    st.rerun()
+                            if st.button("❌ Rechazar", key=f"rec_{orden['id']}", use_container_width=True):
                                 conn = sqlite3.connect(DB_PATH)
                                 c = conn.cursor()
-                                c.execute("""
-                                    UPDATE ordenes_v4 
-                                    SET estado = 'APROBADO', numeros_asignados = ?, hash_seguridad = ?
-                                    WHERE id = ?
-                                """, (nums_str, firma, orden["id"]))
+                                c.execute("UPDATE ordenes_v4 SET estado = 'RECHAZADO' WHERE id = ?", (orden["id"],))
                                 conn.commit()
                                 conn.close()
                                 st.rerun()
-                        if st.button("❌ Rechazar", key=f"rec_{orden['id']}", use_container_width=True):
-                            conn = sqlite3.connect(DB_PATH)
-                            c = conn.cursor()
-                            c.execute("UPDATE ordenes_v4 SET estado = 'RECHAZADO' WHERE id = ?", (orden["id"],))
-                            conn.commit()
-                            conn.close()
-                            st.rerun()
-                    elif orden["estado"] == "APROBADO":
-                        st.success(f"APROBADO\nNúmeros: {orden['numeros_asignados']}")
-                        img_bytes = generar_imagen_ticket(
-                            orden, nombre_empresa, premio_rifa, loteria_ref, triples_ref, fecha_sorteo, hora_sorteo
-                        )
-                        st.download_button(
-                            label="⬇️ Descargar Ticket QR",
-                            data=img_bytes,
-                            file_name=f"Ticket_{nombre_empresa.replace(' ', '')}_{orden['codigo_orden']}.png",
-                            mime="image/png",
-                            key=f"dl_{orden['id']}",
-                            use_container_width=True
-                        )
-                    else:
-                        st.error("RECHAZADO")
-
-                if orden["estado"] == "APROBADO":
-                    with st.expander("🎟️ Ver Ticket Digital Generado (Con Código QR)"):
-                        st.image(
-                            generar_imagen_ticket(
+                        elif orden["estado"] == "APROBADO":
+                            st.success(f"APROBADO\nNúmeros: {orden['numeros_asignados']}")
+                            img_bytes = generar_imagen_ticket(
                                 orden, nombre_empresa, premio_rifa, loteria_ref, triples_ref, fecha_sorteo, hora_sorteo
-                            ),
-                            width=680
-                        )
+                            )
+                            st.download_button(
+                                label="⬇️ Descargar Ticket QR",
+                                data=img_bytes,
+                                file_name=f"Ticket_{nombre_empresa.replace(' ', '')}_{orden['codigo_orden']}.png",
+                                mime="image/png",
+                                key=f"dl_{orden['id']}",
+                                use_container_width=True
+                            )
+                        else:
+                            st.error("RECHAZADO")
+
+                    if orden["estado"] == "APROBADO":
+                        with st.expander("🎟️ Ver Ticket Digital Generado (Con Código QR)"):
+                            st.image(
+                                generar_imagen_ticket(
+                                    orden, nombre_empresa, premio_rifa, loteria_ref, triples_ref, fecha_sorteo, hora_sorteo
+                                ),
+                                width=680
+                            )
+
+    if hasattr(st, "fragment"):
+        @st.fragment(run_every=intervalo_refresco)
+        def bloque_cola_supervisor_vivo():
+            _renderizar_cola_supervisor_contenido()
+        bloque_cola_supervisor_vivo()
+    else:
+        _renderizar_cola_supervisor_contenido()
 
 # ==============================================================================
 # PESTAÑA 3: PORTAL DE TRANSPARENCIA PARA COMPRADORES
@@ -1046,35 +1284,78 @@ with tab3:
             st.warning("No se encontraron boletos aprobados con ese dato.")
 
 # ==============================================================================
-# PESTAÑA 4: MANUAL DIDÁCTICO DEL SUPERVISOR
+# PESTAÑA 4: MANUAL GENERAL (DUEÑO DEL NEGOCIO) + MANUAL DEL SUPERVISOR
 # ==============================================================================
 with tab4:
-    st.subheader(f"📘 Manual Operativo del Supervisor — {nombre_empresa}")
-    st.markdown(f"""
-    ### 1. ¿Cómo funciona la operación automatizada?
-    En lugar de tener **{num_operadores} teléfonos** atendiendo chats y anotando números a mano desde los Estados de WhatsApp, el **Agente de Inteligencia Artificial** recibe los mensajes de los clientes las 24 horas:
-    * Calcula automáticamente si aplica tarifa individual (**1 × ${precio_1_ticket:.0f}**) o promoción (**2 o más × ${precio_promo_2:.0f} c/u**).
-    * Convierte el monto exacto a **Bolívares (Pago Móvil)** o **Pesos Colombianos (Nequi/Bancolombia)**.
-    * Lee directamente en la foto del comprobante bancario los datos de pago, verifica que la transferencia se haya enviado a una de tus **Cuentas Receptoras Oficiales** (Pestaña 5) y llena sola la ficha del cliente en la **Pestaña 2**.
+    st.subheader(f"📘 Centro de Documentación y Manuales — {nombre_empresa}")
+    subtab_dueno, subtab_sup = st.tabs([
+        "👔 Manual General (Dueño del Negocio)",
+        "🧑‍💻 Manual Operativo (Supervisor)"
+    ])
 
-    **Tu única labor como Supervisor** es confirmar en el teléfono bancario de la empresa que el dinero cayó en la cuenta y pulsar **«✅ Aprobar y Emitir Ticket»**.
+    with subtab_dueno:
+        st.markdown(f"""
+        ### 1. Visión General del Sistema para la Gerencia
+        **RifaAI Pro** centraliza toda la operación comercial y financiera de **{nombre_empresa}**, permitiendo que **1 solo supervisor** gestione con total seguridad el volumen de trabajo que antes requería **{num_operadores} operadores manuales**.
 
-    ---
+        ---
 
-    ### 2. Guía Rápida del Semáforo de Seguridad
-    * 🟢 **SEMÁFORO VERDE (Aprobación Rápida):**  
-      La IA leyó la imagen del comprobante, verificó que el monto coincide con los boletos pedidos, la cuenta receptora es oficial, la fecha es de hoy y la referencia nunca ha sido utilizada. *Acción: Confirma en tu banco y pulsa Aprobar.*
-    * 🟡 **SEMÁFORO AMARILLO (Revisión Visual):**  
-      La imagen tiene algo de brillo o hay una pequeña diferencia por redondeo cambiario (en Bs o Pesos COP). *Acción: Verifica el monto exacto acreditado en tu banco antes de aprobar.*
-    * 🔴 **SEMÁFORO ROJO (Bloqueo Antifraude):**  
-      El sistema detectó que **ese número de referencia ya fue usado en otra orden**, que el dinero se transfirió a otra cuenta distinta a las oficiales, que el capture es falso o que la operación falló. El botón de aprobación queda bloqueado; *Acción: Pulsa **«❌ Rechazar»** para descartar la orden.*
+        ### 2. Tablero de Métricas y Modo Vigilancia en Vivo (Supervisión Remota)
+        * **Indicadores en Tiempo Real:** En la cabecera superior dispones de una cuadrícula permanente con:
+          1. **Boletos Vendidos:** Avance exacto sobre la emisión total configurada (`{total_numeros:,}` números).
+          2. **Órdenes por Aprobar:** Cantidad de comprobantes en cola esperando verificación bancaria.
+          3. **Recaudación Validada:** Dinero real aprobado en **USD**, con su equivalente automático en **Bolívares (Bs)** y **Pesos Colombianos (COP)**.
+          4. **Ahorro Operativo Estimado:** Porcentaje de reducción de carga operativa frente a tu equipo anterior.
+        * **📡 Modo Vigilancia en Vivo (Auto-actualizar cada 15s):**
+          * Si te encuentras de viaje o fuera de la oficina, activa el interruptor ubicado justo encima de las métricas.
+          * El sistema refrescará automáticamente cada **15 segundos** tanto los totales recaudados como la cola de órdenes de la **Pestaña 2**, mostrando la hora exacta de sincronización (hora de Venezuela, `America/Caracas`).
+          * *Recomendación:* Mantén el interruptor apagado cuando vayas a editar parámetros en la barra lateral o en la Pestaña 5 para que no interfiera mientras escribes.
 
-    ---
-    *Sistema desarrollado por **Producciones e Inversiones Sathya** — Prof. Jesús Pulido.*
-    """)
+        ---
+
+        ### 3. Blindaje Antifraude, Cuentas Receptoras y Control de Licencia
+        * **Cuentas Receptoras Vinculadas a la IA (Pestaña 5):** El motor de inteligencia artificial (`gemini-3.5-flash-lite`) cruza cada comprobante recibido contra las cuentas oficiales registradas (Pago Móvil Bs, Nequi/Bancolombia COP y Zelle/Binance USD). Si un cliente transfiere a otra cuenta o intenta reciclar una referencia ya utilizada, el sistema lo bloquea automáticamente en **Semáforo Rojo**.
+        * **Control de Licencia Comercial (Barra Lateral):** Permite activar o suspender la recepción de nuevas ventas manteniendo intacto todo el historial de compradores, auditorías y boletos emitidos.
+
+        ---
+
+        ### 4. Uso del Simulador Visual de WhatsApp en Demostraciones Comerciales
+        En la **Pestaña 5 (Cuentas y WhatsApp)** dispones de una maqueta interactiva de WhatsApp lista para presentar el sistema a socios o clientes:
+        * Permite recorrer paso a paso el flujo real de atención (**Consulta → Pregunta de medio de pago → Entrega filtrada de cuenta → Recepción de comprobante y emisión de Boleto QR**).
+        * Cualquier cambio que hagas en el **Control de Horario** (En Horario, Fuera de Horario o Pausa Temporal) o en el **Método de Pago elegido** se refleja al instante dentro de la conversación simulada.
+
+        ---
+        *Desarrollado por **Producciones e Inversiones Sathya** — Prof. Jesús Pulido.*
+        """)
+
+    with subtab_sup:
+        st.markdown(f"""
+        ### 1. ¿Cómo funciona la operación diaria del Supervisor?
+        El **Agente de Inteligencia Artificial** calcula tarifas (individual **1 × ${precio_1_ticket:.0f}** o promoción **2+ × ${precio_promo_2:.0f} c/u**), convierte a **Bs** o **COP**, audita la foto del comprobante y llena la ficha en la **Pestaña 2**.
+        **Tu labor como Supervisor** es verificar en el teléfono bancario de la empresa que el dinero esté acreditado y pulsar **«✅ Aprobar y Emitir Ticket»**.
+
+        ---
+
+        ### 2. Guía Rápida del Semáforo de Seguridad
+        * 🟢 **SEMÁFORO VERDE (Aprobación Rápida):** Comprobante legítimo, monto exacto, cuenta receptora oficial y referencia única. *Acción: Confirma el abono en tu banco y pulsa Aprobar.*
+        * 🟡 **SEMÁFORO AMARILLO (Revisión Visual):** Ligera variación por redondeo cambiario o imagen con brillo. *Acción: Verifica el monto exacto acreditado en tu banco antes de aprobar.*
+        * 🔴 **SEMÁFORO ROJO (Bloqueo Antifraude):** Referencia duplicada, destino incorrecto, monto insuficiente o capture inválido. El botón de aprobación queda bloqueado; *Acción: Pulsa **«❌ Rechazar»**.*
+
+        ---
+
+        ### 3. Control de Horario, Filtro por Método de Pago y Copia en 1 Clic (Pestaña 5)
+        * **Selector de 4 Estados Operativos:**
+          * `🕒 Automático (según reloj)`: Cambia solo entre turno activo y fuera de horario según el reloj oficial de Venezuela (`UTC-4`).
+          * `🟢 Forzar: En Horario` / `🟠 Forzar: Fuera de Horario`: Permite adelantar o extender el turno manualmente en cualquier momento.
+          * `⏸️ Pausa Temporal (Revisión / Espera)`: Activa mensajes de espera ordenada mientras realizas arqueo o auditoría interna.
+        * **Filtro por Método de Pago (`💳 Método de pago elegido por el cliente`):**
+          * Primero envía el **Mensaje Filtro previo** para que el comprador indique si pagará en **Bs**, **COP** o **USD**.
+          * Luego selecciona ese medio en el desplegable para que la **Plantilla 2** entregue **únicamente** los datos de esa cuenta y su monto exacto, evitando confusiones.
+        * **Copia en 1 Clic:** Pulsa el icono de copiar ubicado en la **esquina superior derecha** de cada recuadro y pégalo directo en WhatsApp.
+        """)
 
 # ==============================================================================
-# PESTAÑA 5: CONFIGURACIÓN DE CUENTAS RECEPTORAS Y PLANTILLAS WHATSAPP (1-CLIC)
+# PESTAÑA 5: CUENTAS RECEPTORAS, PLANTILLAS WHATSAPP (1-CLIC) Y SIMULADOR VISUAL
 # ==============================================================================
 with tab5:
     st.subheader("🏦 1. Configuración de Cuentas Receptoras Oficiales")
@@ -1126,82 +1407,386 @@ with tab5:
             st.rerun()
 
     st.divider()
-    st.subheader("💬 2. Generador de Respuestas Automáticas para WhatsApp (Copiar en 1-Clic)")
-    st.markdown("Estos mensajes se actualizan solos con los datos del sorteo activo y sus cuentas receptoras. **Toca el icono de copiar** en la esquina superior derecha de cada recuadro y pégalo en **WhatsApp Business → Respuestas rápidas**.")
+    st.subheader("💬 2. Generador de Plantillas de WhatsApp (1-Clic con Control Inteligente de Horario)")
+    st.markdown("Configura el horario, el estado operativo y el método de pago elegido por el cliente. **Toca el icono de copiar** en la esquina superior derecha de cada recuadro.")
+
+    col_h1, col_h2, col_h3, col_h4 = st.columns([1, 1, 1.4, 1.4], gap="medium")
+    with col_h1:
+        hora_apertura_input = st.time_input(
+            "🌅 Hora de apertura",
+            value=time(8, 0),
+            step=900
+        )
+    with col_h2:
+        hora_cierre_input = st.time_input(
+            "🌇 Hora de cierre",
+            value=time(19, 0),
+            step=900
+        )
+    with col_h3:
+        selector_estado_wa = st.selectbox(
+            "🎛️ Estado Operativo (Supervisor)",
+            options=[
+                "🕒 Automático (según reloj)",
+                "🟢 Forzar: En Horario",
+                "🟠 Forzar: Fuera de Horario",
+                "⏸️ Pausa Temporal (Revisión / Espera)"
+            ],
+            index=0
+        )
+    with col_h4:
+        metodo_pago_elegido = st.selectbox(
+            "💳 Método de pago elegido por el cliente",
+            options=[
+                "🇻🇪 Pago Móvil (Bs)",
+                "🇨🇴 Pesos Colombianos (COP)",
+                "💵 Dólares (USD)",
+                "📋 Mostrar todas las cuentas"
+            ],
+            index=0
+        )
+
+    hora_inicio_str = formatear_hora_12h(hora_apertura_input)
+    hora_cierre_str = formatear_hora_12h(hora_cierre_input)
+    rango_horario_str = f"{hora_inicio_str} a {hora_cierre_str}"
+
+    estado_efectivo, ahora_ve, origen_estado = evaluar_estado_horario(
+        hora_apertura_input, hora_cierre_input, selector_estado_wa
+    )
+    hora_ve_str = formatear_hora_12h(ahora_ve.time())
+
+    if estado_efectivo == "EN_HORARIO":
+        st.markdown(
+            f"<div class='estado-horario-activo'>"
+            f"🟢 ESTADO ACTIVO: EN HORARIO DE ATENCIÓN &nbsp;|&nbsp; "
+            f"Turno: {rango_horario_str} &nbsp;|&nbsp; "
+            f"Hora Venezuela: {hora_ve_str} ({origen_estado})"
+            f"</div>",
+            unsafe_allow_html=True
+        )
+    elif estado_efectivo == "FUERA_HORARIO":
+        st.markdown(
+            f"<div class='estado-horario-fuera'>"
+            f"🟠 ESTADO ACTIVO: FUERA DE HORARIO &nbsp;|&nbsp; "
+            f"Turno: {rango_horario_str} &nbsp;|&nbsp; "
+            f"Hora Venezuela: {hora_ve_str} ({origen_estado})"
+            f"</div>",
+            unsafe_allow_html=True
+        )
+    else:
+        st.markdown(
+            f"<div class='estado-horario-pausa'>"
+            f"⏸️ ESTADO ACTIVO: PAUSA TEMPORAL (Revisión / Espera) &nbsp;|&nbsp; "
+            f"Turno: {rango_horario_str} &nbsp;|&nbsp; "
+            f"Hora Venezuela: {hora_ve_str} ({origen_estado})"
+            f"</div>",
+            unsafe_allow_html=True
+        )
 
     url_portal = st.text_input(
         "🔗 Enlace web de tu Portal de Registro / Consulta (para incluirlo en los mensajes):",
         value="https://rifasiademo-le9zdhsy56anlxmtlpj26p.streamlit.app"
     )
 
-    # Construir bloque de cuentas activas para WhatsApp
-    bloque_cuentas_wa = []
-    if cuentas_activas.get("pm_activo"):
-        bloque_cuentas_wa.append(
-            f"🇻🇪 *PAGO MÓVIL (Bolívares)*\n"
-            f"• Banco: {cuentas_activas.get('pm_banco')}\n"
-            f"• Teléfono: {cuentas_activas.get('pm_telefono')}\n"
-            f"• RIF/CI: {cuentas_activas.get('pm_rif')}\n"
-            f"• Titular: {cuentas_activas.get('pm_titular')}"
-        )
-    if cuentas_activas.get("cop_activo"):
-        bloque_cuentas_wa.append(
-            f"🇨🇴 *PESOS COLOMBIANOS (COP)*\n"
-            f"• Medio: {cuentas_activas.get('cop_metodo')}\n"
-            f"• Cuenta: {cuentas_activas.get('cop_cuenta')}\n"
-            f"• Titular: {cuentas_activas.get('cop_titular')}"
-        )
-    if cuentas_activas.get("usd_activo"):
-        bloque_cuentas_wa.append(
-            f"💵 *DÓLARES (USD)*\n"
-            f"• Medio: {cuentas_activas.get('usd_metodo')}\n"
-            f"• Cuenta: {cuentas_activas.get('usd_cuenta')}\n"
-            f"• Titular: {cuentas_activas.get('usd_titular')}"
-        )
-    texto_cuentas_wa = "\n\n".join(bloque_cuentas_wa) if bloque_cuentas_wa else "⚠️ Configura al menos una cuenta receptora arriba."
+    # Bloques individuales por cuenta y tarifa filtrada
+    txt_pm = (
+        f"🇻🇪 *PAGO MÓVIL (Bolívares)*\n"
+        f"• Banco: {cuentas_activas.get('pm_banco')}\n"
+        f"• Teléfono: {cuentas_activas.get('pm_telefono')}\n"
+        f"• RIF/CI: {cuentas_activas.get('pm_rif')}\n"
+        f"• Titular: {cuentas_activas.get('pm_titular')}"
+    )
+    txt_cop = (
+        f"🇨🇴 *PESOS COLOMBIANOS (COP)*\n"
+        f"• Medio: {cuentas_activas.get('cop_metodo')}\n"
+        f"• Cuenta: {cuentas_activas.get('cop_cuenta')}\n"
+        f"• Titular: {cuentas_activas.get('cop_titular')}"
+    )
+    txt_usd = (
+        f"💵 *DÓLARES (USD)*\n"
+        f"• Medio: {cuentas_activas.get('usd_metodo')}\n"
+        f"• Cuenta: {cuentas_activas.get('usd_cuenta')}\n"
+        f"• Titular: {cuentas_activas.get('usd_titular')}"
+    )
 
-    # Plantilla 1: Bienvenida e Información del Sorteo
-    plantilla_bienvenida = (
-        f"¡Hola! 👋 Bienvenido a *{nombre_empresa}* ({eslogan_empresa})\n\n"
-        f"🎟️ *SORTEO OFICIAL:* {premio_rifa}\n"
+    if "Pago Móvil (Bs)" in metodo_pago_elegido:
+        texto_cuentas_wa = txt_pm if cuentas_activas.get("pm_activo") else "⚠️ Pago Móvil (Bs) está desactivado en la configuración superior."
+        texto_tarifas_filtradas = (
+            f"💰 *Monto en Bolívares (Tasa {tasa_bcv:,.2f} Bs/$):*\n"
+            f"• *1 Boleto:* {precio_1_ticket * tasa_bcv:,.2f} Bs (${precio_1_ticket:.0f} USD)\n"
+            f"• *Promo 2 o más boletos:* {precio_promo_2 * tasa_bcv:,.2f} Bs c/u (${precio_promo_2:.0f} USD c/u)"
+        )
+    elif "Pesos Colombianos (COP)" in metodo_pago_elegido:
+        texto_cuentas_wa = txt_cop if cuentas_activas.get("cop_activo") else "⚠️ La cuenta en Pesos (COP) está desactivada en la configuración superior."
+        texto_tarifas_filtradas = (
+            f"💰 *Monto en Pesos Colombianos (Tasa {tasa_cop:,.0f} COP/$):*\n"
+            f"• *1 Boleto:* {precio_1_ticket * tasa_cop:,.0f} COP (${precio_1_ticket:.0f} USD)\n"
+            f"• *Promo 2 o más boletos:* {precio_promo_2 * tasa_cop:,.0f} COP c/u (${precio_promo_2:.0f} USD c/u)"
+        )
+    elif "Dólares (USD)" in metodo_pago_elegido:
+        texto_cuentas_wa = txt_usd if cuentas_activas.get("usd_activo") else "⚠️ La cuenta en Dólares (USD) está desactivada en la configuración superior."
+        texto_tarifas_filtradas = (
+            f"💰 *Monto en Dólares (USD):*\n"
+            f"• *1 Boleto:* ${precio_1_ticket:.2f} USD\n"
+            f"• *Promo 2 o más boletos:* ${precio_promo_2:.2f} USD c/u"
+        )
+    else:
+        lista_todas = []
+        if cuentas_activas.get("pm_activo"):
+            lista_todas.append(txt_pm)
+        if cuentas_activas.get("cop_activo"):
+            lista_todas.append(txt_cop)
+        if cuentas_activas.get("usd_activo"):
+            lista_todas.append(txt_usd)
+        texto_cuentas_wa = "\n\n".join(lista_todas) if lista_todas else "⚠️ Configura al menos una cuenta receptora arriba."
+        texto_tarifas_filtradas = (
+            f"💰 *Tarifas vigentes:* 1 boleto = *${precio_1_ticket:.0f} USD* ({precio_1_ticket * tasa_bcv:,.2f} Bs | {precio_1_ticket * tasa_cop:,.0f} COP) | "
+            f"Promo 2+ = *${precio_promo_2:.0f} USD c/u* ({precio_promo_2 * tasa_bcv:,.2f} Bs | {precio_promo_2 * tasa_cop:,.0f} COP)."
+        )
+
+    # Bloque común de datos del sorteo, tarifas y tasas del día
+    bloque_info_sorteo = (
+        f"🎟️ *SORTEO OFICIAL — {nombre_empresa.upper()}*\n"
+        f"🏆 *Premio:* {premio_rifa}\n"
         f"🎱 *Lotería:* {loteria_ref} | {triples_ref}\n"
         f"📅 *Fecha:* {fecha_sorteo} — ⏰ *Hora:* {hora_sorteo}\n"
         f"🔢 *Emisión:* {total_numeros:,} números (Rango {etiqueta_rango})\n\n"
-        f"💰 *VALOR DE LOS BOLETOS:*\n"
-        f"• 1 Boleto: *${precio_1_ticket:.0f} USD* ({precio_1_ticket * tasa_bcv:,.2f} Bs | {precio_1_ticket * tasa_cop:,.0f} COP)\n"
-        f"• Promo 2 o más boletos: *${precio_promo_2:.0f} USD c/u* ({precio_promo_2 * tasa_bcv:,.2f} Bs c/u | {precio_promo_2 * tasa_cop:,.0f} COP c/u)\n\n"
-        f"👉 *Indícanos cuántos boletos deseas* o registra tu pago directamente en nuestro portal oficial:\n"
-        f"{url_portal}"
+        f"💰 *PRECIOS Y TASAS VIGENTES DEL DÍA:*\n"
+        f"• *1 Boleto:* ${precio_1_ticket:.0f} USD ({precio_1_ticket * tasa_bcv:,.2f} Bs | {precio_1_ticket * tasa_cop:,.0f} COP)\n"
+        f"• *Promo 2 o más boletos:* ${precio_promo_2:.0f} USD c/u ({precio_promo_2 * tasa_bcv:,.2f} Bs c/u | {precio_promo_2 * tasa_cop:,.0f} COP c/u)\n"
+        f"• *Tasas de referencia:* {tasa_bcv:,.2f} Bs/$ | {tasa_cop:,.0f} COP/$"
     )
 
-    # Plantilla 2: Cuentas Receptoras y Pasos de Pago
-    plantilla_cuentas = (
-        f"🏦 *CUENTAS OFICIALES AUTORIZADAS — {nombre_empresa.upper()}*\n\n"
-        f"{texto_cuentas_wa}\n\n"
-        f"📸 *PASOS PARA VALIDAR TU COMPRA:*\n"
-        f"1️⃣ Realiza tu transferencia exacta a cualquiera de nuestras cuentas oficiales.\n"
-        f"2️⃣ Envíanos por aquí (o sube en el portal) el *capture legible del comprobante* junto con:\n"
-        f"   • Nombre y Apellido\n"
-        f"   • Cédula de Identidad\n"
-        f"   • Cantidad de boletos\n\n"
-        f"⚡ Nuestro sistema auditará tu pago al instante y te enviará tu *Ticket Digital con Código QR*."
+    # Mensaje Filtro previo (antes de enviar cuentas)
+    plantilla_filtro = (
+        f"¡Excelente elección! 🎟️ Para enviarte los datos exactos de *{nombre_empresa}* y evitar confusiones, "
+        f"¿por cuál medio de pago deseas cancelar tus boletos?\n\n"
+        f"1️⃣ *Pago Móvil (Bs)* — 1 boleto: {precio_1_ticket * tasa_bcv:,.2f} Bs | Promo 2+: {precio_promo_2 * tasa_bcv:,.2f} Bs c/u\n"
+        f"2️⃣ *Nequi / Bancolombia (COP)* — 1 boleto: {precio_1_ticket * tasa_cop:,.0f} COP | Promo 2+: {precio_promo_2 * tasa_cop:,.0f} COP c/u\n"
+        f"3️⃣ *Zelle / Binance (USD)* — 1 boleto: ${precio_1_ticket:.0f} USD | Promo 2+: ${precio_promo_2:.0f} USD c/u\n\n"
+        f"👉 Respóndenos con el número *1, 2 o 3* y te pasamos la cuenta correspondiente de inmediato."
     )
 
-    # Plantilla 3: Entrega de Boleto Digital Aprobado
-    plantilla_entrega = (
-        f"✅ *¡PAGO VALIDADO CON ÉXITO! — {nombre_empresa.upper()}*\n\n"
-        f"Estimado(a) participante, tu compra para el sorteo de *{premio_rifa}* ha sido aprobada.\n\n"
-        f"🎟️ Adjunto te enviamos tu *Boleto Oficial con Código QR* y sello digital de seguridad.\n"
-        f"🔍 También puedes verificar tus números en cualquier momento en nuestro *Buscador Público*:\n"
-        f"{url_portal}\n\n"
-        f"🍀 ¡Muchísima suerte el *{fecha_sorteo}* a las *{hora_sorteo}*!"
+    # Adaptación dinámica de las 3 plantillas principales según estado efectivo
+    if estado_efectivo == "EN_HORARIO":
+        plantilla_1 = (
+            f"¡Hola! 👋 Qué gusto saludarte. Aquí tienes toda la información de nuestro sorteo activo en *{nombre_empresa}*:\n\n"
+            f"{bloque_info_sorteo}\n\n"
+            f"🕒 *Horario de atención:* de {hora_inicio_str} a {hora_cierre_str}.\n"
+            f"👉 *Indícanos cuántos boletos deseas* o registra tu compra directamente en nuestro portal oficial:\n"
+            f"{url_portal}"
+        )
+
+        plantilla_2 = (
+            f"¡Hola! 👋 Ya te envío los datos oficiales de *{nombre_empresa}* para realizar tu pago y asegurar tus boletos:\n\n"
+            f"{texto_cuentas_wa}\n\n"
+            f"{texto_tarifas_filtradas}\n\n"
+            f"📸 *Recuerda enviarnos el capture legible del comprobante* junto con tu *Nombre, Cédula y cantidad de boletos* para validarlo de inmediato dentro de nuestro horario (de {hora_inicio_str} a {hora_cierre_str}).\n"
+            f"🔗 Portal oficial: {url_portal}"
+        )
+
+        plantilla_3 = (
+            f"¡Hola! 👋 Tu pago está siendo verificado por nuestro supervisor en este momento. "
+            f"En breve recibirás tu *boleto oficial con código QR* para el sorteo de *{premio_rifa}* ({fecha_sorteo} — {hora_sorteo}).\n\n"
+            f"🔍 También puedes consultar tus números confirmados en cualquier momento en nuestro *Buscador Público*:\n"
+            f"{url_portal}\n\n"
+            f"🍀 ¡Gracias por participar con *{nombre_empresa}*!"
+        )
+
+    elif estado_efectivo == "FUERA_HORARIO":
+        plantilla_1 = (
+            f"¡Hola! 👋 Recibimos tu mensaje fuera de nuestro horario de atención (de {hora_inicio_str} a {hora_cierre_str}). "
+            f"Mientras tanto, te comparto toda la información oficial de nuestro sorteo activo, precios y tasas vigentes:\n\n"
+            f"{bloque_info_sorteo}\n\n"
+            f"👉 Puedes ir adelantando tu solicitud por aquí o en nuestro portal oficial y te atenderemos a primera hora al abrir:\n"
+            f"{url_portal}"
+        )
+
+        plantilla_2 = (
+            f"¡Hola! 👋 Recibimos tu mensaje fuera de nuestro horario de atención (de {hora_inicio_str} a {hora_cierre_str}). "
+            f"Si deseas adelantar tu compra para *{premio_rifa}*, aquí tienes los datos oficiales del medio seleccionado:\n\n"
+            f"{texto_cuentas_wa}\n\n"
+            f"{texto_tarifas_filtradas}\n\n"
+            f"📸 *Envíanos tu comprobante* junto con tu *Nombre, Cédula y cantidad de boletos*; nuestro supervisor lo validará a primera hora al abrir (a partir de las {hora_inicio_str}).\n"
+            f"🔗 Portal oficial: {url_portal}"
+        )
+
+        plantilla_3 = (
+            f"¡Hola! 👋 Hemos recibido tu comprobante fuera de nuestro horario de atención (de {hora_inicio_str} a {hora_cierre_str}). "
+            f"Tu solicitud para el sorteo de *{premio_rifa}* quedó registrada en cola y nuestro supervisor confirmará tu pago y emitirá tu *boleto oficial con código QR* a primera hora al abrir.\n\n"
+            f"🔍 Luego podrás verificar tus números en nuestro *Buscador Público*:\n"
+            f"{url_portal}\n\n"
+            f"🍀 ¡Gracias por tu confianza en *{nombre_empresa}*!"
+        )
+
+    else:  # PAUSA_TEMPORAL
+        plantilla_1 = (
+            f"¡Hola! 👋 En este momento nuestro equipo está realizando una *pausa temporal de revisión y auditoría de pagos*. "
+            f"Tu mensaje quedó registrado y será atendido en estricto orden de llegada dentro de nuestro horario de atención (de {hora_inicio_str} a {hora_cierre_str}).\n\n"
+            f"Mientras tanto, aquí tienes la información oficial de nuestro sorteo activo, precios y tasas vigentes:\n\n"
+            f"{bloque_info_sorteo}\n\n"
+            f"🔗 Portal oficial: {url_portal}"
+        )
+
+        plantilla_2 = (
+            f"¡Hola! 👋 Actualmente estamos en una *pausa temporal de verificación*. "
+            f"Si deseas adelantar tu pago para el sorteo de *{premio_rifa}*, aquí tienes los datos oficiales del medio seleccionado:\n\n"
+            f"{texto_cuentas_wa}\n\n"
+            f"{texto_tarifas_filtradas}\n\n"
+            f"📸 *Envíanos tu comprobante* junto con tu *Nombre, Cédula y cantidad de boletos*; en cuanto retomemos la atención (horario de {hora_inicio_str} a {hora_cierre_str}), nuestro supervisor lo validará en orden de llegada.\n"
+            f"🔗 Portal oficial: {url_portal}"
+        )
+
+        plantilla_3 = (
+            f"¡Hola! 👋 Hemos recibido tu comprobante correctamente. "
+            f"En este momento nuestro equipo realiza una *pausa temporal de revisión*, por lo que tu validación y emisión del *boleto oficial con código QR* para *{premio_rifa}* se procesará en estricto orden de llegada dentro del horario de atención (de {hora_inicio_str} a {hora_cierre_str}).\n\n"
+            f"🔍 Podrás verificar tus números confirmados en nuestro *Buscador Público*:\n"
+            f"{url_portal}\n\n"
+            f"🍀 ¡Gracias por tu paciencia y por participar con *{nombre_empresa}*!"
+        )
+
+    st.markdown("#### 📌 Plantilla 1: Información y Precios (Atajo `/sorteo`)")
+    st.code(plantilla_1, language=None)
+
+    st.markdown("#### 📌 Mensaje Filtro Previo: Preguntar Método de Pago (Atajo `/medio`)")
+    st.code(plantilla_filtro, language=None)
+
+    st.markdown(f"#### 📌 Plantilla 2: Datos de Pago Filtrados — `{metodo_pago_elegido}` (Atajo `/cuentas`)")
+    st.code(plantilla_2, language=None)
+
+    st.markdown("#### 📌 Plantilla 3: Confirmación / Seguimiento de Comprobante (Atajo `/boleto`)")
+    st.code(plantilla_3, language=None)
+
+    # ==========================================================================
+    # SECCIÓN 3 DE PESTAÑA 5: SIMULADOR VISUAL DE CONVERSACIÓN DE WHATSAPP
+    # ==========================================================================
+    st.divider()
+    st.subheader("📱 3. Simulador Visual de Conversación de WhatsApp (Para Demostraciones Comerciales)")
+    st.markdown("Selecciona el paso de la conversación para mostrarle al dueño del negocio cómo responde automáticamente el sistema según el **Estado Operativo** y el **Método de Pago** elegidos arriba.")
+
+    paso_demo_wa = st.radio(
+        "🎬 Etapa de la demostración interactiva:",
+        options=[
+            "Paso 1: Consulta inicial de información y precios",
+            "Paso 2A: Pregunta filtro de método de pago",
+            "Paso 2B: Entrega filtrada de cuenta receptora",
+            "Paso 3: Envío de comprobante y emisión de Boleto QR"
+        ],
+        horizontal=True
     )
 
-    st.markdown("#### 📌 Plantilla 1: Mensaje de Bienvenida e Información del Sorteo (Atajo `/sorteo`)")
-    st.code(plantilla_bienvenida, language=None)
+    if "Pago Móvil (Bs)" in metodo_pago_elegido:
+        msg_cliente_medio = "1️⃣ Voy a pagar por Pago Móvil en Bolívares (Bs)."
+        adjunto_cliente = "📎 Capture_PagoMovil_Banesco.jpg"
+    elif "Pesos Colombianos (COP)" in metodo_pago_elegido:
+        msg_cliente_medio = "2️⃣ Voy a transferir por Nequi / Bancolombia en Pesos (COP)."
+        adjunto_cliente = "📎 Comprobante_Nequi_COP.jpg"
+    elif "Dólares (USD)" in metodo_pago_elegido:
+        msg_cliente_medio = "3️⃣ Voy a pagar en Dólares (USD) por Zelle / Binance."
+        adjunto_cliente = "📎 Comprobante_Zelle_USD.jpg"
+    else:
+        msg_cliente_medio = "Envíame todas las cuentas disponibles para ver cuál me conviene."
+        adjunto_cliente = "📎 Comprobante_Pago_Oficial.jpg"
 
-    st.markdown("#### 📌 Plantilla 2: Cuentas Receptoras e Instrucciones de Pago (Atajo `/cuentas`)")
-    st.code(plantilla_cuentas, language=None)
+    burbujas_html = ['<div class="wa-date-pill">HOY • DEMOSTRACIÓN EN VIVO</div>']
 
-    st.markdown("#### 📌 Plantilla 3: Confirmación y Entrega de Ticket Oficial (Atajo `/boleto`)")
-    st.code(plantilla_entrega, language=None)
+    # Paso 1 siempre visible como inicio del hilo
+    burbujas_html.append(
+        '<div class="wa-bubble-client">'
+        '¡Hola buenas! 👋 Vi la publicación del sorteo. ¿Qué precio tienen los boletos y cuándo juega?'
+        '<div class="wa-meta-client">08:12 AM</div>'
+        '</div>'
+    )
+    burbujas_html.append(
+        f'<div class="wa-bubble-system">'
+        f'{wa_a_html(plantilla_1)}'
+        f'<div class="wa-meta-system">08:12 AM <span class="wa-checks">✓✓</span></div>'
+        f'</div>'
+    )
+
+    if not paso_demo_wa.startswith("Paso 1:"):
+        burbujas_html.append(
+            '<div class="wa-bubble-client">'
+            '¡Me interesa! Quiero apartar 2 boletos de la promoción 🎟️🎟️'
+            '<div class="wa-meta-client">08:13 AM</div>'
+            '</div>'
+        )
+        burbujas_html.append(
+            f'<div class="wa-bubble-system">'
+            f'{wa_a_html(plantilla_filtro)}'
+            f'<div class="wa-meta-system">08:13 AM <span class="wa-checks">✓✓</span></div>'
+            f'</div>'
+        )
+
+    if paso_demo_wa.startswith("Paso 2B:") or paso_demo_wa.startswith("Paso 3:"):
+        burbujas_html.append(
+            f'<div class="wa-bubble-client">'
+            f'{wa_a_html(msg_cliente_medio)}'
+            f'<div class="wa-meta-client">08:14 AM</div>'
+            f'</div>'
+        )
+        burbujas_html.append(
+            f'<div class="wa-bubble-system">'
+            f'{wa_a_html(plantilla_2)}'
+            f'<div class="wa-meta-system">08:14 AM <span class="wa-checks">✓✓</span></div>'
+            f'</div>'
+        )
+
+    if paso_demo_wa.startswith("Paso 3:"):
+        burbujas_html.append(
+            f'<div class="wa-bubble-client">'
+            f'<div class="wa-attachment-tag">{adjunto_cliente}</div>'
+            f'Listo, ya hice la transferencia. Mis datos: Carlos Pérez, C.I. V-18.456.789 (2 boletos).'
+            f'<div class="wa-meta-client">08:16 AM</div>'
+            f'</div>'
+        )
+        burbujas_html.append(
+            f'<div class="wa-bubble-system">'
+            f'{wa_a_html(plantilla_3)}'
+            f'<div class="wa-meta-system">08:16 AM <span class="wa-checks">✓✓</span></div>'
+            f'</div>'
+        )
+
+    inicial_empresa = nombre_empresa.strip()[0].upper() if nombre_empresa.strip() else "G"
+    subtitulo_wa = (
+        "en línea • Atención Activa"
+        if estado_efectivo == "EN_HORARIO"
+        else ("fuera de horario • Respuesta automática" if estado_efectivo == "FUERA_HORARIO" else "en pausa temporal • Revisión en curso")
+    )
+
+    html_chat_wa = (
+        '<div class="wa-phone-frame">'
+        '<div class="wa-topbar">'
+        f'<div class="wa-avatar">{inicial_empresa}</div>'
+        '<div>'
+        f'<div class="wa-contact-name">{nombre_empresa} ✅</div>'
+        f'<div class="wa-contact-status">{subtitulo_wa}</div>'
+        '</div>'
+        '</div>'
+        f'<div class="wa-chat-body">{"".join(burbujas_html)}</div>'
+        '</div>'
+    )
+    st.markdown(html_chat_wa, unsafe_allow_html=True)
+
+    # Vista previa del Boleto Digital QR en Paso 3 cuando está EN_HORARIO
+    if paso_demo_wa.startswith("Paso 3:"):
+        if estado_efectivo == "EN_HORARIO":
+            st.success("✅ **Vista previa del Boleto Digital con Código QR** que recibe el comprador tras la validación en 1 clic:")
+            orden_ejemplo_qr = {
+                "codigo_orden": "ORD-DEMO",
+                "cliente_nombre": "Carlos Pérez",
+                "cliente_cedula": "V-18.456.789",
+                "cliente_telefono": "0414-7015053",
+                "banco_origen": metodo_pago_elegido.split(" ", 1)[-1],
+                "referencia": "894512",
+                "numeros_asignados": f"{formatear_numero_ticket(147, total_numeros)},{formatear_numero_ticket(832, total_numeros)}",
+                "hash_seguridad": hashlib.sha256(f"ORD-DEMO-{nombre_empresa}".encode()).hexdigest()
+            }
+            img_qr_demo = generar_imagen_ticket(
+                orden_ejemplo_qr, nombre_empresa, premio_rifa, loteria_ref, triples_ref, fecha_sorteo, hora_sorteo
+            )
+            st.image(img_qr_demo, caption="Boleto Oficial con Código QR enviado al WhatsApp del cliente", width=660)
+        else:
+            st.info(
+                f"⏳ En estado **{estado_efectivo.replace('_', ' ')}**, el sistema acusa recibo del comprobante y deja la solicitud en cola para emitir el **Boleto Digital QR** en cuanto el supervisor reactive la atención (a partir de las **{hora_inicio_str}**)."
+            )
