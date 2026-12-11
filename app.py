@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import sqlite3
 import json
 import random
@@ -23,6 +24,12 @@ try:
     GENAI_DISPONIBLE = True
 except ImportError:
     GENAI_DISPONIBLE = False
+
+try:
+    from gtts import gTTS
+    GTTS_DISPONIBLE = True
+except ImportError:
+    GTTS_DISPONIBLE = False
 
 # ==============================================================================
 # CONFIGURACIÓN DE PÁGINA (OPTIMIZADA PARA TABLET 10" HORIZONTAL Y VERTICAL)
@@ -163,6 +170,17 @@ st.markdown("""
         display: inline-block;
         margin-bottom: 8px;
     }
+    .reporte-voz-box {
+        background-color: #f0fdf4;
+        border: 1.5px solid #22c55e;
+        border-left: 5px solid #16a34a;
+        color: #14532d;
+        padding: 12px 16px;
+        border-radius: 10px;
+        font-size: 15.5px;
+        line-height: 1.55;
+        margin: 8px 0 14px 0;
+    }
     /* Estilos Simulador Visual de WhatsApp */
     .wa-phone-frame {
         max-width: 680px;
@@ -278,7 +296,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ==============================================================================
-# UTILIDADES DE FUENTES UNICODE, HORARIOS, FORMATEO WHATSAPP Y CENTRADO
+# UTILIDADES DE FUENTES UNICODE, HORARIOS, SÍNTESIS DE VOZ LATINA Y CENTRADO
 # ==============================================================================
 def formatear_hora_12h(t_obj: time, incluir_segundos: bool = False) -> str:
     hora_12 = t_obj.hour % 12 or 12
@@ -287,8 +305,154 @@ def formatear_hora_12h(t_obj: time, incluir_segundos: bool = False) -> str:
         return f"{hora_12}:{t_obj.minute:02d}:{t_obj.second:02d} {sufijo}"
     return f"{hora_12}:{t_obj.minute:02d} {sufijo}"
 
+def formatear_hora_hablada(t_obj: time) -> str:
+    hora_12 = t_obj.hour % 12 or 12
+    if t_obj.hour < 12:
+        franja = "de la mañana"
+    elif t_obj.hour < 19:
+        franja = "de la tarde"
+    else:
+        franja = "de la noche"
+    if t_obj.minute == 0:
+        return f"{hora_12} en punto {franja}"
+    return f"{hora_12} y {t_obj.minute:02d} {franja}"
+
 def obtener_hora_venezuela() -> datetime:
     return datetime.now(TZ_VENEZUELA)
+
+def construir_texto_reporte_voz(
+    empresa: str,
+    premio: str,
+    vendidos: int,
+    total_nros: int,
+    pendientes: int,
+    recaudado_usd: float,
+    recaudado_bs: float
+) -> str:
+    ahora_ve = obtener_hora_venezuela()
+    hora_hablada = formatear_hora_hablada(ahora_ve.time())
+
+    if pendientes == 0:
+        texto_cola = "No hay órdenes pendientes en cola por aprobar."
+    elif pendientes == 1:
+        texto_cola = "Hay 1 orden en cola esperando revisión del supervisor."
+    else:
+        texto_cola = f"Hay {pendientes} órdenes en cola esperando revisión del supervisor."
+
+    usd_entero = int(round(recaudado_usd))
+    bs_entero = int(round(recaudado_bs))
+
+    return (
+        f"Reporte ejecutivo de {empresa}, actualizado a las {hora_hablada}, hora de Venezuela. "
+        f"En el sorteo activo de {premio}, se han vendido {vendidos} boletos de un total de {total_nros}. "
+        f"{texto_cola} "
+        f"La recaudación validada alcanza los {usd_entero} dólares estadounidenses, equivalentes a {bs_entero} bolívares."
+    )
+
+def generar_audio_latino_gtts(texto: str) -> bytes | None:
+    if not GTTS_DISPONIBLE:
+        return None
+    try:
+        # tld="com.mx" o "us" garantiza acento español latinoamericano (nunca tld="es")
+        tts = gTTS(text=texto, lang="es", tld="com.mx", slow=False)
+        buf = io.BytesIO()
+        tts.write_to_fp(buf)
+        buf.seek(0)
+        return buf.getvalue()
+    except Exception:
+        return None
+
+def renderizar_reproductor_voz_latina(texto_reporte: str, trigger_id: int):
+    texto_js = json.dumps(texto_reporte)
+    html_voz = f"""
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                background: linear-gradient(135deg, #065f46 0%, #047857 100%);
+                color: #ffffff; padding: 10px 14px; border-radius: 10px;
+                display: flex; align-items: center; justify-content: space-between; gap: 10px;
+                box-shadow: 0 2px 8px rgba(6, 95, 70, 0.22);">
+        <div style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:20px;">🎙️</span>
+            <div>
+                <div style="font-weight:700; font-size:14px;">Reporte Ejecutivo en Voz (Español Latinoamericano)</div>
+                <div id="voz-estado-{trigger_id}" style="font-size:12px; color:#a7f3d0;">Iniciando lectura de audio...</div>
+            </div>
+        </div>
+        <div style="display:flex; gap:8px;">
+            <button onclick="reproducirReporte_{trigger_id}()"
+                style="background:#fbbf24; color:#78350f; border:none; border-radius:7px;
+                       padding:6px 12px; font-weight:700; font-size:13px; cursor:pointer;">
+                ▶️ Repetir
+            </button>
+            <button onclick="detenerReporte_{trigger_id}()"
+                style="background:rgba(255,255,255,0.2); color:#ffffff; border:1px solid rgba(255,255,255,0.4);
+                       border-radius:7px; padding:6px 10px; font-weight:600; font-size:13px; cursor:pointer;">
+                ⏹️ Detener
+            </button>
+        </div>
+    </div>
+    <script>
+        const textoHablar_{trigger_id} = {texto_js};
+        const estadoEl_{trigger_id} = document.getElementById("voz-estado-{trigger_id}");
+
+        function elegirVozLatina() {{
+            const voces = window.speechSynthesis.getVoices() || [];
+            const preferencias = ["es-VE", "es-CO", "es-MX", "es-419", "es-US", "es-AR", "es-CL", "es-PE"];
+            const sinEspana = voces.filter(v => {{
+                const lang = (v.lang || "").toLowerCase();
+                const name = (v.name || "").toLowerCase();
+                return lang.startsWith("es") && !lang.includes("es-es") && !lang.includes("es_es") && !name.includes("spain") && !name.includes("españa");
+            }});
+
+            for (const pref of preferencias) {{
+                const encontrada = sinEspana.find(v => (v.lang || "").toLowerCase().replace("_", "-").startsWith(pref.toLowerCase()));
+                if (encontrada) return encontrada;
+            }}
+            if (sinEspana.length > 0) return sinEspana[0];
+            return null;
+        }}
+
+        function reproducirReporte_{trigger_id}() {{
+            if (!("speechSynthesis" in window)) {{
+                estadoEl_{trigger_id}.textContent = "Lectura visual disponible abajo.";
+                return;
+            }}
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(textoHablar_{trigger_id});
+            const vozLatina = elegirVozLatina();
+            if (vozLatina) {{
+                utter.voice = vozLatina;
+                utter.lang = vozLatina.lang;
+            }} else {{
+                utter.lang = "es-MX";
+            }}
+            utter.rate = 1.0;
+            utter.pitch = 1.0;
+            utter.onstart = () => {{
+                estadoEl_{trigger_id}.textContent = "🔊 Reproduciendo reporte (" + (utter.lang || "es-MX") + ")...";
+            }};
+            utter.onend = () => {{
+                estadoEl_{trigger_id}.textContent = "✅ Lectura finalizada.";
+            }};
+            utter.onerror = () => {{
+                estadoEl_{trigger_id}.textContent = "ℹ️ Toca 'Repetir' si el navegador bloqueó el inicio automático.";
+            }};
+            window.speechSynthesis.speak(utter);
+        }}
+
+        function detenerReporte_{trigger_id}() {{
+            if ("speechSynthesis" in window) {{
+                window.speechSynthesis.cancel();
+                estadoEl_{trigger_id}.textContent = "⏹️ Audio detenido.";
+            }}
+        }}
+
+        if ("speechSynthesis" in window) {{
+            window.speechSynthesis.onvoiceschanged = () => {{}};
+            setTimeout(reproducirReporte_{trigger_id}, 180);
+        }}
+    </script>
+    """
+    components.html(html_voz, height=68)
 
 def evaluar_estado_horario(hora_apertura: time, hora_cierre: time, modo_selector: str) -> tuple:
     ahora_ve = obtener_hora_venezuela()
@@ -912,13 +1076,65 @@ html_cabecera = (
 st.markdown(html_cabecera, unsafe_allow_html=True)
 
 # ==============================================================================
-# INTERRUPTOR DE MODO VIGILANCIA EN VIVO Y PANEL DE MÉTRICAS AUTO-ACTUALIZABLE
+# INTERRUPTOR DE MODO VIGILANCIA EN VIVO + BOTÓN DE REPORTE EN VOZ LATINA
 # ==============================================================================
-modo_vigilancia = st.toggle(
-    "📡 Modo Vigilancia en Vivo (Auto-actualizar cada 15s)",
-    value=False,
-    help="Actívalo para monitorear ventas y órdenes entrantes en tiempo real sin tocar la pantalla. Apágalo mientras escribes o editas datos."
-)
+if "voz_trigger_count" not in st.session_state:
+    st.session_state["voz_trigger_count"] = 0
+
+col_top_vig, col_top_voz = st.columns([1.6, 1.0], gap="medium")
+with col_top_vig:
+    modo_vigilancia = st.toggle(
+        "📡 Modo Vigilancia en Vivo (Auto-actualizar cada 15s)",
+        value=False,
+        help="Actívalo para monitorear ventas y órdenes entrantes en tiempo real sin tocar la pantalla. Apágalo mientras escribes o editas datos."
+    )
+with col_top_voz:
+    btn_escuchar_reporte = st.button(
+        "🔊 Escuchar Reporte",
+        type="primary",
+        use_container_width=True,
+        help="Genera y lee en voz alta en español latinoamericano el resumen actual de ventas, cola y recaudación."
+    )
+
+if btn_escuchar_reporte:
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT COUNT(*) FROM boletos_v4 WHERE estado = 'PAGADO'")
+    vendidos_voz = c.fetchone()[0]
+    c.execute("SELECT COUNT(*) FROM ordenes_v4 WHERE estado = 'EN_REVISION'")
+    pendientes_voz = c.fetchone()[0]
+    c.execute("SELECT COALESCE(SUM(monto_esperado_usd), 0) FROM ordenes_v4 WHERE estado = 'APROBADO'")
+    recaudado_usd_voz = c.fetchone()[0]
+    conn.close()
+
+    rec_bs_voz = recaudado_usd_voz * tasa_bcv
+    texto_rep = construir_texto_reporte_voz(
+        nombre_empresa,
+        premio_rifa,
+        vendidos_voz,
+        total_numeros,
+        pendientes_voz,
+        recaudado_usd_voz,
+        rec_bs_voz
+    )
+    st.session_state["voz_trigger_count"] += 1
+    st.session_state["reporte_voz_texto"] = texto_rep
+    st.session_state["reporte_voz_audio"] = generar_audio_latino_gtts(texto_rep)
+
+if st.session_state.get("reporte_voz_texto"):
+    audio_mp3 = st.session_state.get("reporte_voz_audio")
+    if audio_mp3:
+        st.audio(audio_mp3, format="audio/mp3", autoplay=True)
+    else:
+        renderizar_reproductor_voz_latina(
+            st.session_state["reporte_voz_texto"],
+            st.session_state["voz_trigger_count"]
+        )
+
+    st.markdown(
+        f"<div class='reporte-voz-box'>🗣️ <b>Resumen del Reporte Ejecutivo:</b><br>{st.session_state['reporte_voz_texto']}</div>",
+        unsafe_allow_html=True
+    )
 
 intervalo_refresco = "15s" if modo_vigilancia else None
 
@@ -1300,14 +1516,16 @@ with tab4:
 
         ---
 
-        ### 2. Tablero de Métricas y Modo Vigilancia en Vivo (Supervisión Remota)
+        ### 2. Tablero de Métricas, Reporte en Voz y Modo Vigilancia en Vivo
         * **Indicadores en Tiempo Real:** En la cabecera superior dispones de una cuadrícula permanente con:
           1. **Boletos Vendidos:** Avance exacto sobre la emisión total configurada (`{total_numeros:,}` números).
           2. **Órdenes por Aprobar:** Cantidad de comprobantes en cola esperando verificación bancaria.
           3. **Recaudación Validada:** Dinero real aprobado en **USD**, con su equivalente automático en **Bolívares (Bs)** y **Pesos Colombianos (COP)**.
           4. **Ahorro Operativo Estimado:** Porcentaje de reducción de carga operativa frente a tu equipo anterior.
+        * **🔊 Escuchar Reporte (Voz en Español Latinoamericano):**
+          * Con un solo toque genera y lee en voz alta un resumen ejecutivo con la hora de Venezuela (`America/Caracas`), el avance de boletos vendidos, las órdenes en cola por aprobar y la recaudación validada en dólares y bolívares.
         * **📡 Modo Vigilancia en Vivo (Auto-actualizar cada 15s):**
-          * Si te encuentras de viaje o fuera de la oficina, activa el interruptor ubicado justo encima de las métricas.
+          * Si te encuentras de viaje o fuera de la oficina, activa el interruptor ubicado encima de las métricas.
           * El sistema refrescará automáticamente cada **15 segundos** tanto los totales recaudados como la cola de órdenes de la **Pestaña 2**, mostrando la hora exacta de sincronización (hora de Venezuela, `America/Caracas`).
           * *Recomendación:* Mantén el interruptor apagado cuando vayas a editar parámetros en la barra lateral o en la Pestaña 5 para que no interfiera mientras escribes.
 
