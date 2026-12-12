@@ -41,9 +41,9 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-DB_PATH = "rifas_galindez_demo_v4.db"
+DB_PATH = "rifas_galindez_multirifa_v5.db"
 
-# Estilos CSS personalizados para cabecera corporativa, cintillo, tarjetas y chat WhatsApp
+# Estilos CSS personalizados para cabecera corporativa, cintillos, tarjetas, matriz y chat WhatsApp
 st.markdown("""
 <style>
     .cintillo-autor {
@@ -58,6 +58,28 @@ st.markdown("""
         margin-bottom: 12px;
         text-align: center;
     }
+    .cintillo-modo-demo {
+        background-color: #ede9fe;
+        color: #4c1d95;
+        border: 1.5px solid #8b5cf6;
+        padding: 10px 16px;
+        border-radius: 10px;
+        font-size: 15px;
+        font-weight: 700;
+        margin-bottom: 12px;
+        text-align: center;
+    }
+    .cintillo-modo-real {
+        background-color: #ecfdf5;
+        color: #065f46;
+        border: 1.5px solid #10b981;
+        padding: 8px 16px;
+        border-radius: 10px;
+        font-size: 14.5px;
+        font-weight: 700;
+        margin-bottom: 12px;
+        text-align: center;
+    }
     .empresa-header {
         background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
         color: #ffffff;
@@ -66,6 +88,17 @@ st.markdown("""
         border-bottom: 5px solid #f59e0b;
         margin-bottom: 16px;
         text-align: center;
+    }
+    .sorteo-pill-header {
+        display: inline-block;
+        background-color: #f59e0b;
+        color: #0f172a;
+        font-weight: 800;
+        font-size: 14px;
+        padding: 4px 14px;
+        border-radius: 999px;
+        margin-bottom: 8px;
+        letter-spacing: 0.4px;
     }
     .empresa-titulo {
         font-size: 34px;
@@ -98,16 +131,150 @@ st.markdown("""
         border-radius: 10px;
         padding: 12px 16px;
         margin-top: 14px;
-        font-size: 17.5px;
+        font-size: 17px;
         font-weight: 500;
         color: #ffffff;
         line-height: 1.6;
+    }
+    .premios-triples-strip {
+        background-color: rgba(15, 23, 42, 0.45);
+        border: 1px solid rgba(147, 197, 253, 0.45);
+        border-radius: 8px;
+        padding: 8px 12px;
+        margin-top: 10px;
+        font-size: 15.5px;
+        color: #fef3c7;
+        font-weight: 600;
+    }
+    /* Estilos de Matriz de Boletos y Barra de Resumen Rápido */
+    .matriz-panel-wrapper {
+        background-color: #ffffff;
+        border: 2px solid #1e3a8a;
+        border-radius: 12px;
+        padding: 14px 16px;
+        margin: 12px 0 16px 0;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+    .matriz-resumen-bar {
+        background: linear-gradient(90deg, #f8fafc 0%, #eff6ff 100%);
+        border: 1.5px solid #cbd5e1;
+        border-left: 6px solid #1e3a8a;
+        border-radius: 10px;
+        padding: 12px 16px;
+        margin-bottom: 12px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 15.5px;
+        color: #0f172a;
+    }
+    .matriz-stat-total {
+        font-weight: 800;
+        color: #1e3a8a;
+    }
+    .matriz-stat-vendido {
+        font-weight: 800;
+        color: #dc2626;
+        background-color: #fee2e2;
+        padding: 3px 10px;
+        border-radius: 7px;
+        border: 1px solid #fca5a5;
+    }
+    .matriz-stat-apartado {
+        font-weight: 800;
+        color: #b91c1c;
+        background-color: #ffedd5;
+        padding: 3px 10px;
+        border-radius: 7px;
+        border: 1px solid #fdba74;
+    }
+    .matriz-stat-disponible {
+        font-weight: 800;
+        color: #0f172a;
+        background-color: #f1f5f9;
+        padding: 3px 10px;
+        border-radius: 7px;
+        border: 1px solid #94a3b8;
+    }
+    .matriz-stat-cierre {
+        font-weight: 800;
+        color: #065f46;
+        background-color: #dcfce7;
+        padding: 3px 10px;
+        border-radius: 7px;
+        border: 1px solid #86efac;
+    }
+    .matriz-leyenda {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: center;
+        font-size: 14px;
+        font-weight: 700;
+        margin-bottom: 10px;
+        color: #1e293b;
+    }
+    .leyenda-chip-vendido {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        background-color: #fee2e2;
+        border: 2px solid #dc2626;
+        border-radius: 4px;
+        vertical-align: middle;
+        margin-right: 5px;
+    }
+    .leyenda-chip-apartado {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        background-color: #ffedd5;
+        border: 2px dashed #dc2626;
+        border-radius: 4px;
+        vertical-align: middle;
+        margin-right: 5px;
+    }
+    .leyenda-chip-disponible {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        background-color: #ffffff;
+        border: 2px solid #0f172a;
+        border-radius: 4px;
+        vertical-align: middle;
+        margin-right: 5px;
     }
     .dato-orden {
         font-size: 16.5px;
         color: #111827;
         margin-bottom: 6px;
         line-height: 1.45;
+    }
+    .badge-demo-orden {
+        display: inline-block;
+        background-color: #ede9fe;
+        color: #5b21b6;
+        border: 1px solid #8b5cf6;
+        font-size: 12px;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 6px;
+        margin-left: 6px;
+        vertical-align: middle;
+    }
+    .badge-real-orden {
+        display: inline-block;
+        background-color: #dcfce7;
+        color: #166534;
+        border: 1px solid #22c55e;
+        font-size: 12px;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 6px;
+        margin-left: 6px;
+        vertical-align: middle;
     }
     .auditoria-ia-box {
         background-color: #f1f5f9;
@@ -322,8 +489,10 @@ def obtener_hora_venezuela() -> datetime:
 
 def construir_texto_reporte_voz(
     empresa: str,
+    etiqueta_sorteo: str,
     premio: str,
     vendidos: int,
+    apartados: int,
     total_nros: int,
     pendientes: int,
     recaudado_usd: float,
@@ -339,12 +508,13 @@ def construir_texto_reporte_voz(
     else:
         texto_cola = f"Hay {pendientes} órdenes en cola esperando revisión del supervisor."
 
+    texto_apartados = f" Además, hay {apartados} números pre-reservados en revisión." if apartados > 0 else ""
     usd_entero = int(round(recaudado_usd))
     bs_entero = int(round(recaudado_bs))
 
     return (
-        f"Reporte ejecutivo de {empresa}, actualizado a las {hora_hablada}, hora de Venezuela. "
-        f"En el sorteo activo de {premio}, se han vendido {vendidos} boletos de un total de {total_nros}. "
+        f"Reporte ejecutivo de {empresa}, {etiqueta_sorteo}, actualizado a las {hora_hablada}, hora de Venezuela. "
+        f"En el sorteo activo de {premio}, se han vendido {vendidos} boletos de un total de {total_nros}.{texto_apartados} "
         f"{texto_cola} "
         f"La recaudación validada alcanza los {usd_entero} dólares estadounidenses, equivalentes a {bs_entero} bolívares."
     )
@@ -353,7 +523,6 @@ def generar_audio_latino_gtts(texto: str) -> bytes | None:
     if not GTTS_DISPONIBLE:
         return None
     try:
-        # tld="com.mx" o "us" garantiza acento español latinoamericano (nunca tld="es")
         tts = gTTS(text=texto, lang="es", tld="com.mx", slow=False)
         buf = io.BytesIO()
         tts.write_to_fp(buf)
@@ -506,7 +675,7 @@ def obtener_fuente(tamano: int, negrita: bool = False):
 def texto_seguro(texto: str, soporta_unicode: bool) -> str:
     if soporta_unicode:
         return texto
-    reemplazos = {"—": "-", "•": "*", "–": "-"}
+    reemplazos = {"—": "-", "•": "*", "–": "-", "→": "->"}
     for k, v in reemplazos.items():
         texto = texto.replace(k, v)
     return "".join(
@@ -521,7 +690,7 @@ def dibujar_texto_centrado(draw: ImageDraw.ImageDraw, ancho_lienzo: int, y: int,
     draw.text((x, y), texto, fill=color, font=fuente)
 
 # ==============================================================================
-# CÁLCULO DE TARIFA ESCALONADA (1 x $55 | 2+ x $50 c/u)
+# CÁLCULO DE TARIFA ESCALONADA Y FORMATEO DE NÚMEROS
 # ==============================================================================
 def calcular_total_usd(cantidad: int, precio_unitario: float, precio_promo: float) -> float:
     if cantidad <= 1:
@@ -532,21 +701,108 @@ def formatear_numero_ticket(indice: int, total_numeros: int) -> str:
     digitos = len(str(total_numeros - 1))
     return f"{indice:0{digitos}d}"
 
+def construir_resumen_premios(cfg: dict) -> tuple[str, str]:
+    n = int(cfg.get("num_premios", 1))
+    items = []
+    if n >= 1 and cfg.get("p1_desc"):
+        items.append((cfg["p1_desc"], cfg.get("p1_triple", "Triple A")))
+    if n >= 2 and cfg.get("p2_desc"):
+        items.append((cfg["p2_desc"], cfg.get("p2_triple", "Triple B")))
+    if n >= 3 and cfg.get("p3_desc"):
+        items.append((cfg["p3_desc"], cfg.get("p3_triple", "Triple C")))
+
+    if not items:
+        return (
+            f"Premio Único → {cfg.get('p1_triple', 'Triple A')}",
+            f"• *Premio Único:* {cfg.get('premio_principal', '')} → *{cfg.get('p1_triple', 'Triple A')}*"
+        )
+
+    linea_cab = "  |  ".join([f"Premio {i+1}: {desc} → {trp}" for i, (desc, trp) in enumerate(items)])
+    lineas_wa = "\n".join([f"• *Premio {i+1}:* {desc} → *{trp}*" for i, (desc, trp) in enumerate(items)])
+    return linea_cab, lineas_wa
+
 # ==============================================================================
-# CAPA DE BASE DE DATOS (SQLITE CON BLOQUEO DE DUPLICADOS Y CUENTAS RECEPTORAS)
+# CAPA DE BASE DE DATOS (SQLITE CON AISLAMIENTO POR SORTEO_ID Y PRE-RESERVAS)
 # ==============================================================================
-def init_db(total_numeros: int = 1000):
+def init_db():
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
 
     c.execute("""
-        CREATE TABLE IF NOT EXISTS ordenes_v4 (
+        CREATE TABLE IF NOT EXISTS sorteos_config (
+            sorteo_id INTEGER PRIMARY KEY,
+            nombre_sorteo TEXT,
+            premio_principal TEXT,
+            loteria TEXT,
+            fecha_sorteo TEXT,
+            hora_sorteo TEXT,
+            total_numeros INTEGER DEFAULT 1000,
+            precio_1 REAL DEFAULT 55.0,
+            precio_promo REAL DEFAULT 50.0,
+            tasa_bcv REAL DEFAULT 65.50,
+            tasa_cop REAL DEFAULT 4200.0,
+            num_premios INTEGER DEFAULT 3,
+            p1_desc TEXT,
+            p1_triple TEXT,
+            p2_desc TEXT,
+            p2_triple TEXT,
+            p3_desc TEXT,
+            p3_triple TEXT
+        )
+    """)
+
+    defaults_sorteos = [
+        (
+            1, "Sorteo 1 (Principal)",
+            "Toyota Autana 2006 Full Sonido + Moto Suzuki 2026 + $1,000",
+            "Lotería Oficial / Triple Zulia", "Sáb. 05 Dic 2026", "10:10 PM",
+            1000, 55.0, 50.0, 65.50, 4200.0, 3,
+            "Toyota Autana 2006 Full Sonido", "Triple A",
+            "Moto Suzuki 2026 0 Km", "Triple B",
+            "$1,000 USD en Efectivo", "Triple C"
+        ),
+        (
+            2, "Sorteo 2 (Express)",
+            "Moto Bera SBR 2026 + $300 en Efectivo",
+            "Triple Táchira", "Mié. 09 Dic 2026", "07:10 PM",
+            1000, 20.0, 18.0, 65.50, 4200.0, 2,
+            "Moto Bera SBR 2026", "Triple A",
+            "$300 USD en Efectivo", "Triple B",
+            "Bono Sorpresa $100", "Triple C"
+        ),
+        (
+            3, "Sorteo 3 (Fin de Semana)",
+            "Combo Hogar Full + $500 USD",
+            "Chance / Triple Caracas", "Dom. 13 Dic 2026", "08:00 PM",
+            1000, 15.0, 12.0, 65.50, 4200.0, 1,
+            "Combo Hogar Full + $500 USD", "Triple A",
+            "Segundo Premio", "Triple B",
+            "Tercer Premio", "Triple C"
+        )
+    ]
+
+    for row_def in defaults_sorteos:
+        c.execute("SELECT COUNT(*) FROM sorteos_config WHERE sorteo_id = ?", (row_def[0],))
+        if c.fetchone()[0] == 0:
+            c.execute("""
+                INSERT INTO sorteos_config (
+                    sorteo_id, nombre_sorteo, premio_principal, loteria, fecha_sorteo, hora_sorteo,
+                    total_numeros, precio_1, precio_promo, tasa_bcv, tasa_cop,
+                    num_premios, p1_desc, p1_triple, p2_desc, p2_triple, p3_desc, p3_triple
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, row_def)
+
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS ordenes_v5 (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sorteo_id INTEGER DEFAULT 1,
             codigo_orden TEXT UNIQUE,
             cliente_nombre TEXT,
             cliente_cedula TEXT,
             cliente_telefono TEXT,
             cantidad_tickets INTEGER,
+            modo_asignacion TEXT DEFAULT 'ALEATORIO',
+            numeros_solicitados TEXT DEFAULT '',
             monto_esperado_usd REAL,
             monto_esperado_ves REAL,
             monto_esperado_cop REAL,
@@ -560,15 +816,18 @@ def init_db(total_numeros: int = 1000):
             estado TEXT,
             numeros_asignados TEXT,
             hash_seguridad TEXT,
+            es_demo INTEGER DEFAULT 0,
             creado_en TEXT
         )
     """)
 
     c.execute("""
-        CREATE TABLE IF NOT EXISTS boletos_v4 (
-            numero TEXT PRIMARY KEY,
+        CREATE TABLE IF NOT EXISTS boletos_v5 (
+            sorteo_id INTEGER,
+            numero TEXT,
             estado TEXT DEFAULT 'DISPONIBLE',
-            orden_id INTEGER
+            orden_id INTEGER,
+            PRIMARY KEY (sorteo_id, numero)
         )
     """)
 
@@ -605,12 +864,77 @@ def init_db(total_numeros: int = 1000):
             )
         """)
 
-    c.execute("SELECT COUNT(*) FROM boletos_v4")
+    c.execute("SELECT sorteo_id, total_numeros FROM sorteos_config")
+    for sid, tot in c.fetchall():
+        c.execute("SELECT COUNT(*) FROM boletos_v5 WHERE sorteo_id = ?", (sid,))
+        if c.fetchone()[0] != tot:
+            c.execute("DELETE FROM boletos_v5 WHERE sorteo_id = ?", (sid,))
+            numeros = [(sid, formatear_numero_ticket(i, tot), "DISPONIBLE", None) for i in range(tot)]
+            c.executemany("INSERT INTO boletos_v5 (sorteo_id, numero, estado, orden_id) VALUES (?, ?, ?, ?)", numeros)
+
+    conn.commit()
+    conn.close()
+
+def obtener_config_sorteo(sorteo_id: int) -> dict:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    c.execute("SELECT * FROM sorteos_config WHERE sorteo_id = ?", (sorteo_id,))
+    row = c.fetchone()
+    conn.close()
+    return dict(row) if row else {}
+
+def guardar_config_sorteo(sorteo_id: int, datos: dict):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("""
+        UPDATE sorteos_config SET
+            nombre_sorteo = ?,
+            premio_principal = ?,
+            loteria = ?,
+            fecha_sorteo = ?,
+            hora_sorteo = ?,
+            total_numeros = ?,
+            precio_1 = ?,
+            precio_promo = ?,
+            tasa_bcv = ?,
+            tasa_cop = ?,
+            num_premios = ?,
+            p1_desc = ?,
+            p1_triple = ?,
+            p2_desc = ?,
+            p2_triple = ?,
+            p3_desc = ?,
+            p3_triple = ?
+        WHERE sorteo_id = ?
+    """, (
+        datos["nombre_sorteo"],
+        datos["premio_principal"],
+        datos["loteria"],
+        datos["fecha_sorteo"],
+        datos["hora_sorteo"],
+        int(datos["total_numeros"]),
+        float(datos["precio_1"]),
+        float(datos["precio_promo"]),
+        float(datos["tasa_bcv"]),
+        float(datos["tasa_cop"]),
+        int(datos["num_premios"]),
+        datos["p1_desc"],
+        datos["p1_triple"],
+        datos["p2_desc"],
+        datos["p2_triple"],
+        datos["p3_desc"],
+        datos["p3_triple"],
+        sorteo_id
+    ))
+
+    c.execute("SELECT COUNT(*) FROM boletos_v5 WHERE sorteo_id = ?", (sorteo_id,))
     actuales = c.fetchone()[0]
-    if actuales != total_numeros:
-        c.execute("DELETE FROM boletos_v4")
-        numeros = [(formatear_numero_ticket(i, total_numeros), "DISPONIBLE", None) for i in range(total_numeros)]
-        c.executemany("INSERT INTO boletos_v4 (numero, estado, orden_id) VALUES (?, ?, ?)", numeros)
+    nuevo_total = int(datos["total_numeros"])
+    if actuales != nuevo_total:
+        c.execute("DELETE FROM boletos_v5 WHERE sorteo_id = ?", (sorteo_id,))
+        numeros = [(sorteo_id, formatear_numero_ticket(i, nuevo_total), "DISPONIBLE", None) for i in range(nuevo_total)]
+        c.executemany("INSERT INTO boletos_v5 (sorteo_id, numero, estado, orden_id) VALUES (?, ?, ?, ?)", numeros)
 
     conn.commit()
     conn.close()
@@ -641,13 +965,28 @@ def guardar_cuentas_receptoras(datos: dict):
     conn.commit()
     conn.close()
 
+def obtener_boletos_sorteo_matriz(sorteo_id: int) -> list:
+    """Devuelve lista ordenada de (numero, estado, cliente_nombre, codigo_orden) para la matriz visual."""
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("""
+        SELECT b.numero, b.estado, COALESCE(o.cliente_nombre, ''), COALESCE(o.codigo_orden, '')
+        FROM boletos_v5 b
+        LEFT JOIN ordenes_v5 o ON b.orden_id = o.id
+        WHERE b.sorteo_id = ?
+        ORDER BY b.numero ASC
+    """, (sorteo_id,))
+    filas = c.fetchall()
+    conn.close()
+    return filas
+
 def verificar_referencia_duplicada(referencia: str) -> bool:
     if not referencia:
         return False
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("""
-        SELECT id FROM ordenes_v4 
+        SELECT id FROM ordenes_v5 
         WHERE UPPER(TRIM(referencia)) = UPPER(TRIM(?)) 
           AND estado IN ('EN_REVISION', 'APROBADO')
     """, (referencia,))
@@ -655,104 +994,240 @@ def verificar_referencia_duplicada(referencia: str) -> bool:
     conn.close()
     return existe
 
-def asignar_boletos_atomico(orden_id: int, cantidad: int) -> list:
+def evaluar_numeros_solicitados(sorteo_id: int, texto_entrada: str, total_numeros: int) -> dict:
+    tokens = [t.strip() for t in re.split(r"[,;\s\-]+", texto_entrada or "") if t.strip()]
+    validos_formateados = []
+    fuera_de_rango = []
+    invalidos = []
+
+    for tok in tokens:
+        if not tok.isdigit():
+            invalidos.append(tok)
+            continue
+        val = int(tok)
+        if val < 0 or val >= total_numeros:
+            fuera_de_rango.append(tok)
+            continue
+        num_fmt = formatear_numero_ticket(val, total_numeros)
+        if num_fmt not in validos_formateados:
+            validos_formateados.append(num_fmt)
+
+    disponibles = []
+    ocupados = []
+    if validos_formateados:
+        conn = sqlite3.connect(DB_PATH)
+        c = conn.cursor()
+        for nf in validos_formateados:
+            c.execute(
+                "SELECT estado FROM boletos_v5 WHERE sorteo_id = ? AND numero = ?",
+                (sorteo_id, nf)
+            )
+            row = c.fetchone()
+            if row and row[0] == "DISPONIBLE":
+                disponibles.append(nf)
+            else:
+                ocupados.append((nf, row[0] if row else "NO EXISTE"))
+        conn.close()
+
+    return {
+        "validos": validos_formateados,
+        "disponibles": disponibles,
+        "ocupados": ocupados,
+        "fuera_de_rango": fuera_de_rango,
+        "invalidos": invalidos
+    }
+
+def prereservar_boletos_manuales(sorteo_id: int, orden_id: int, lista_numeros: list) -> bool:
+    if not lista_numeros:
+        return True
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    c.execute("SELECT numero FROM boletos_v4 WHERE estado = 'DISPONIBLE'")
-    disponibles = [row[0] for row in c.fetchall()]
-
-    if len(disponibles) < cantidad:
-        conn.close()
-        return []
-
-    seleccionados = sorted(random.sample(disponibles, cantidad))
-    for num in seleccionados:
+    for num in lista_numeros:
         c.execute(
-            "UPDATE boletos_v4 SET estado = 'PAGADO', orden_id = ? WHERE numero = ?",
-            (orden_id, num)
+            "SELECT estado FROM boletos_v5 WHERE sorteo_id = ? AND numero = ?",
+            (sorteo_id, num)
+        )
+        row = c.fetchone()
+        if not row or row[0] != "DISPONIBLE":
+            conn.close()
+            return False
+
+    for num in lista_numeros:
+        c.execute(
+            "UPDATE boletos_v5 SET estado = 'APARTADO', orden_id = ? WHERE sorteo_id = ? AND numero = ?",
+            (orden_id, sorteo_id, num)
         )
     conn.commit()
     conn.close()
-    return seleccionados
+    return True
 
-def cargar_escenarios_demo(precio_1: float, precio_promo: float, tasa_bcv: float, tasa_cop: float):
+def aprobar_y_asignar_boletos(sorteo_id: int, orden_id: int, cantidad: int, modo_asignacion: str, numeros_solicitados_str: str) -> list:
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+
+    confirmados = []
+    if modo_asignacion == "MANUAL" and numeros_solicitados_str:
+        solicitados = [n.strip() for n in numeros_solicitados_str.split(",") if n.strip()]
+        for num in solicitados:
+            c.execute(
+                "UPDATE boletos_v5 SET estado = 'PAGADO', orden_id = ? WHERE sorteo_id = ? AND numero = ? AND estado IN ('APARTADO', 'DISPONIBLE')",
+                (orden_id, sorteo_id, num)
+            )
+            if c.rowcount > 0:
+                confirmados.append(num)
+
+    faltantes = cantidad - len(confirmados)
+    if faltantes > 0:
+        c.execute("SELECT numero FROM boletos_v5 WHERE sorteo_id = ? AND estado = 'DISPONIBLE'", (sorteo_id,))
+        disponibles = [row[0] for row in c.fetchall()]
+        if len(disponibles) < faltantes:
+            conn.close()
+            return []
+        aleatorios = random.sample(disponibles, faltantes)
+        for num in aleatorios:
+            c.execute(
+                "UPDATE boletos_v5 SET estado = 'PAGADO', orden_id = ? WHERE sorteo_id = ? AND numero = ?",
+                (orden_id, sorteo_id, num)
+            )
+            confirmados.append(num)
+
+    conn.commit()
+    conn.close()
+    return sorted(confirmados)
+
+def liberar_boletos_orden(sorteo_id: int, orden_id: int):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute(
+        "UPDATE boletos_v5 SET estado = 'DISPONIBLE', orden_id = NULL WHERE sorteo_id = ? AND orden_id = ? AND estado = 'APARTADO'",
+        (sorteo_id, orden_id)
+    )
+    conn.commit()
+    conn.close()
+
+def limpiar_solo_datos_demo():
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT id, sorteo_id FROM ordenes_v5 WHERE es_demo = 1")
+    demos = c.fetchall()
+    for oid, sid in demos:
+        c.execute(
+            "UPDATE boletos_v5 SET estado = 'DISPONIBLE', orden_id = NULL WHERE sorteo_id = ? AND orden_id = ?",
+            (sid, oid)
+        )
+    c.execute("DELETE FROM ordenes_v5 WHERE es_demo = 1")
+    conn.commit()
+    conn.close()
+
+def contar_ordenes_demo() -> int:
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT COUNT(*) FROM ordenes_v5 WHERE es_demo = 1")
+    total = c.fetchone()[0]
+    conn.close()
+    return total
+
+def cargar_escenarios_demo(sorteo_id: int, cfg_sorteo: dict):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     hoy = date.today().isoformat()
     ahora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    # Caso 1: Ya APROBADO (2 tickets en $100 USD) con boleto QR pastel generado
+    precio_1 = float(cfg_sorteo["precio_1"])
+    precio_promo = float(cfg_sorteo["precio_promo"])
+    tasa_bcv = float(cfg_sorteo["tasa_bcv"])
+    tasa_cop = float(cfg_sorteo["tasa_cop"])
+    total_nros = int(cfg_sorteo["total_numeros"])
+
+    prefijo_s = f"S{sorteo_id}"
+
+    # Caso 1: Ya APROBADO (2 tickets aleatorios) con boleto QR generado
     m1_usd = calcular_total_usd(2, precio_1, precio_promo)
+    cod1 = f"DEMO-{prefijo_s}-1001"
     c.execute("""
-        INSERT OR IGNORE INTO ordenes_v4 (
-            codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
-            cantidad_tickets, monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
+        INSERT OR IGNORE INTO ordenes_v5 (
+            sorteo_id, codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
+            cantidad_tickets, modo_asignacion, numeros_solicitados,
+            monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
             banco_origen, moneda_pago, monto_detectado, referencia, fecha_comprobante,
-            semaforo, motivo_alerta, estado, creado_en
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EN_REVISION', ?)
+            semaforo, motivo_alerta, estado, es_demo, creado_en
+        ) VALUES (?, ?, ?, ?, ?, ?, 'ALEATORIO', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EN_REVISION', 1, ?)
     """, (
-        "ORD-1001", "María Fernanda Gómez", "V-19.234.567", "0414-7123456",
+        sorteo_id, cod1, "María Fernanda Gómez (Demo)", "V-19.234.567", "0414-7123456",
         2, m1_usd, m1_usd * tasa_bcv, m1_usd * tasa_cop,
-        "Banco de Venezuela (0102)", "VES", round(m1_usd * tasa_bcv, 2), "894512", hoy,
-        "VERDE", "Comprobante nítido, monto exacto (Promo 2 x $100) y cuenta receptora verificada.", ahora
+        "Banco de Venezuela (0102)", "VES", round(m1_usd * tasa_bcv, 2), f"{sorteo_id}89451", hoy,
+        "VERDE", "Comprobante nítido, monto exacto y cuenta receptora verificada.", ahora
     ))
     conn.commit()
-    c.execute("SELECT id FROM ordenes_v4 WHERE codigo_orden = 'ORD-1001'")
+    c.execute("SELECT id, estado FROM ordenes_v5 WHERE codigo_orden = ?", (cod1,))
     row1 = c.fetchone()
-    if row1:
-        nums = asignar_boletos_atomico(row1[0], 2)
+    if row1 and row1[1] == "EN_REVISION":
+        nums = aprobar_y_asignar_boletos(sorteo_id, row1[0], 2, "ALEATORIO", "")
         if nums:
             nums_str = ",".join(nums)
-            firma = hashlib.sha256(f"ORD-1001-{nums_str}-GALINDEZ".encode()).hexdigest()
-            c.execute("UPDATE ordenes_v4 SET estado = 'APROBADO', numeros_asignados = ?, hash_seguridad = ? WHERE id = ?", (nums_str, firma, row1[0]))
+            firma = hashlib.sha256(f"{cod1}-{nums_str}-GALINDEZ".encode()).hexdigest()
+            c.execute("UPDATE ordenes_v5 SET estado = 'APROBADO', numeros_asignados = ?, hash_seguridad = ? WHERE id = ?", (nums_str, firma, row1[0]))
+            conn.commit()
 
-    # Caso 2: Semáforo VERDE (1 ticket en $55 USD por Pago Móvil)
+    # Caso 2: Semáforo VERDE con número SOLICITADO MANUALMENTE por el cliente (pre-reservado)
+    num_manual_demo = formatear_numero_ticket(min(123, total_nros - 1), total_nros)
     m2_usd = calcular_total_usd(1, precio_1, precio_promo)
+    cod2 = f"DEMO-{prefijo_s}-1002"
     c.execute("""
-        INSERT OR IGNORE INTO ordenes_v4 (
-            codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
-            cantidad_tickets, monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
+        INSERT OR IGNORE INTO ordenes_v5 (
+            sorteo_id, codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
+            cantidad_tickets, modo_asignacion, numeros_solicitados,
+            monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
             banco_origen, moneda_pago, monto_detectado, referencia, fecha_comprobante,
-            semaforo, motivo_alerta, estado, creado_en
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EN_REVISION', ?)
+            semaforo, motivo_alerta, estado, es_demo, creado_en
+        ) VALUES (?, ?, ?, ?, ?, ?, 'MANUAL', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EN_REVISION', 1, ?)
     """, (
-        "ORD-1002", "José Gregorio Zambrano", "V-15.876.543", "0424-7654321",
-        1, m2_usd, m2_usd * tasa_bcv, m2_usd * tasa_cop,
-        "Banesco (0134)", "VES", round(m2_usd * tasa_bcv, 2), "452109", hoy,
-        "VERDE", "Pago Móvil validado: monto exacto ($55 USD), cuenta destino oficial y fecha de hoy.", ahora
+        sorteo_id, cod2, "José Gregorio Zambrano (Demo)", "V-15.876.543", "0424-7654321",
+        1, num_manual_demo, m2_usd, m2_usd * tasa_bcv, m2_usd * tasa_cop,
+        "Banesco (0134)", "VES", round(m2_usd * tasa_bcv, 2), f"{sorteo_id}45210", hoy,
+        "VERDE", f"Pago Móvil validado. Número solicitado [{num_manual_demo}] pre-reservado.", ahora
     ))
+    conn.commit()
+    c.execute("SELECT id FROM ordenes_v5 WHERE codigo_orden = ?", (cod2,))
+    row2 = c.fetchone()
+    if row2:
+        prereservar_boletos_manuales(sorteo_id, row2[0], [num_manual_demo])
 
-    # Caso 3: Semáforo AMARILLO (3 tickets en $150 USD por Nequi Pesos COP con ligera variación)
+    # Caso 3: Semáforo AMARILLO (3 tickets aleatorios en Pesos COP con ligera variación)
     m3_usd = calcular_total_usd(3, precio_1, precio_promo)
     monto_cop_ligero = round((m3_usd * tasa_cop) - 1000, 0)
+    cod3 = f"DEMO-{prefijo_s}-1003"
     c.execute("""
-        INSERT OR IGNORE INTO ordenes_v4 (
-            codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
-            cantidad_tickets, monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
+        INSERT OR IGNORE INTO ordenes_v5 (
+            sorteo_id, codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
+            cantidad_tickets, modo_asignacion, numeros_solicitados,
+            monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
             banco_origen, moneda_pago, monto_detectado, referencia, fecha_comprobante,
-            semaforo, motivo_alerta, estado, creado_en
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EN_REVISION', ?)
+            semaforo, motivo_alerta, estado, es_demo, creado_en
+        ) VALUES (?, ?, ?, ?, ?, ?, 'ALEATORIO', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EN_REVISION', 1, ?)
     """, (
-        "ORD-1003", "Andrés Felipe Contreras", "V-24.567.890", "0412-9988776",
+        sorteo_id, cod3, "Andrés Felipe Contreras (Demo)", "V-24.567.890", "0412-9988776",
         3, m3_usd, m3_usd * tasa_bcv, m3_usd * tasa_cop,
-        "Nequi Colombia", "COP", monto_cop_ligero, "M982341", hoy,
+        "Nequi Colombia", "COP", monto_cop_ligero, f"M{sorteo_id}9823", hoy,
         "AMARILLO", "Diferencia mínima de redondeo en Pesos COP (-1.000 COP). Confirmar abono.", ahora
     ))
 
-    # Caso 4: Semáforo ROJO (Intento de fraude reciclando referencia #452109)
+    # Caso 4: Semáforo ROJO (Intento de fraude reciclando referencia)
     m4_usd = calcular_total_usd(2, precio_1, precio_promo)
+    cod4 = f"DEMO-{prefijo_s}-1004"
     c.execute("""
-        INSERT OR IGNORE INTO ordenes_v4 (
-            codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
-            cantidad_tickets, monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
+        INSERT OR IGNORE INTO ordenes_v5 (
+            sorteo_id, codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
+            cantidad_tickets, modo_asignacion, numeros_solicitados,
+            monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
             banco_origen, moneda_pago, monto_detectado, referencia, fecha_comprobante,
-            semaforo, motivo_alerta, estado, creado_en
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EN_REVISION', ?)
+            semaforo, motivo_alerta, estado, es_demo, creado_en
+        ) VALUES (?, ?, ?, ?, ?, ?, 'ALEATORIO', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EN_REVISION', 1, ?)
     """, (
-        "ORD-1004", "Usuario Sospechoso (Prueba Fraude)", "V-11.223.344", "0416-1122334",
+        sorteo_id, cod4, "Usuario Sospechoso (Demo Fraude)", "V-11.223.344", "0416-1122334",
         2, m4_usd, m4_usd * tasa_bcv, m4_usd * tasa_cop,
-        "Banesco (0134)", "VES", round(m2_usd * tasa_bcv, 2), "452109", hoy,
-        "ROJO", "ALERTA DE FRAUDE: La referencia #452109 ya fue usada en la orden ORD-1002.", ahora
+        "Banesco (0134)", "VES", round(m2_usd * tasa_bcv, 2), f"{sorteo_id}45210", hoy,
+        "ROJO", f"ALERTA DE FRAUDE: La referencia #{sorteo_id}45210 ya fue usada en la orden {cod2}.", ahora
     ))
 
     conn.commit()
@@ -761,7 +1236,7 @@ def cargar_escenarios_demo(precio_1: float, precio_promo: float, tasa_bcv: float
 # ==============================================================================
 # GENERADOR DE CAPTURE DE PAGO MÓVIL DE MUESTRA (USA LA CUENTA RECEPTORA ACTIVA)
 # ==============================================================================
-def generar_capture_muestra(monto_bs: float, empresa: str, cuentas: dict) -> bytes:
+def generar_capture_muestra(monto_bs: float, empresa: str, cuentas: dict, etiqueta_sorteo: str) -> bytes:
     ancho, alto = 430, 725
     img = Image.new("RGB", (ancho, alto), color=(248, 250, 252))
     draw = ImageDraw.Draw(img)
@@ -793,7 +1268,7 @@ def generar_capture_muestra(monto_bs: float, empresa: str, cuentas: dict) -> byt
         ("Banco Destino:", banco_dest[:32]),
         ("Teléfono Destino:", tlf_dest),
         ("Beneficiario:", titular_dest[:30]),
-        ("Concepto:", "Tickets Sorteo Oficial"),
+        ("Concepto:", f"Boletos {etiqueta_sorteo}"[:30]),
         ("Estado:", "APROBADO / LIQUIDADO")
     ]
 
@@ -873,48 +1348,54 @@ def analizar_comprobante_ia(api_key: str, imagen: Image.Image, monto_bs: float, 
     return json.loads(response.text)
 
 # ==============================================================================
-# GENERADOR DE BOLETO DIGITAL PNG (BANDA AZUL CENTRADA Y DE ALTA LEGIBILIDAD)
+# GENERADOR DE BOLETO DIGITAL PNG (CON DETALLE DE PREMIOS POR TRIPLE)
 # ==============================================================================
-def generar_imagen_ticket(orden: dict, empresa: str, premio_rifa: str, loteria: str, triples: str, fecha_s: str, hora_s: str) -> bytes:
-    ancho, alto = 860, 495
+def generar_imagen_ticket(orden: dict, empresa: str, cfg_sorteo: dict) -> bytes:
+    ancho, alto = 860, 525
     img = Image.new("RGB", (ancho, alto), color=(255, 251, 235))
     draw = ImageDraw.Draw(img)
 
-    # Marco exterior dorado y banda superior azul marino ampliada
     draw.rectangle([10, 10, ancho - 10, alto - 10], outline=(217, 119, 6), width=4)
-    draw.rectangle([10, 10, ancho - 10, 128], fill=(30, 58, 138))
-    draw.line([10, 128, ancho - 10, 128], fill=(245, 158, 11), width=4)
+    draw.rectangle([10, 10, ancho - 10, 146], fill=(30, 58, 138))
+    draw.line([10, 146, ancho - 10, 146], fill=(245, 158, 11), width=4)
 
-    font_cab_titulo, u_ok = obtener_fuente(26, negrita=True)
-    font_cab_linea1, _ = obtener_fuente(17, negrita=True)
-    font_cab_linea2, _ = obtener_fuente(16, negrita=True)
+    font_cab_titulo, u_ok = obtener_fuente(25, negrita=True)
+    font_cab_linea1, _ = obtener_fuente(16, negrita=True)
+    font_cab_linea2, _ = obtener_fuente(14, negrita=True)
 
     font_md, _ = obtener_fuente(18, negrita=True)
     font_reg, _ = obtener_fuente(16, negrita=False)
     font_sm, _ = obtener_fuente(13, negrita=False)
     font_num, _ = obtener_fuente(26, negrita=True)
 
-    # Textos centrados y nítidos dentro de la banda azul
-    t_cabecera = texto_seguro(f"{empresa.upper()} — BOLETO OFICIAL", u_ok)
-    t_subcab1 = texto_seguro(f"Sorteo de: {premio_rifa[:62]}", u_ok)
-    t_subcab2 = texto_seguro(f"Lotería: {loteria}  |  {triples}  |  {fecha_s} ({hora_s})", u_ok)
+    etiqueta_s = cfg_sorteo.get("nombre_sorteo", "Sorteo Oficial")
+    premio_rifa = cfg_sorteo.get("premio_principal", "")
+    loteria = cfg_sorteo.get("loteria", "")
+    fecha_s = cfg_sorteo.get("fecha_sorteo", "")
+    hora_s = cfg_sorteo.get("hora_sorteo", "")
+    linea_premios_cab, _ = construir_resumen_premios(cfg_sorteo)
 
-    dibujar_texto_centrado(draw, ancho, 20, t_cabecera, font_cab_titulo, (254, 243, 199))
-    dibujar_texto_centrado(draw, ancho, 60, t_subcab1, font_cab_linea1, (255, 255, 255))
-    dibujar_texto_centrado(draw, ancho, 90, t_subcab2, font_cab_linea2, (191, 219, 254))
+    t_cabecera = texto_seguro(f"{empresa.upper()} — {etiqueta_s.upper()}", u_ok)
+    t_subcab1 = texto_seguro(f"Sorteo: {premio_rifa[:64]}", u_ok)
+    t_subcab2 = texto_seguro(f"Lotería: {loteria}  |  {fecha_s} ({hora_s})", u_ok)
+    t_subcab3 = texto_seguro(linea_premios_cab[:88], u_ok)
 
-    # Datos del participante
+    dibujar_texto_centrado(draw, ancho, 18, t_cabecera, font_cab_titulo, (254, 243, 199))
+    dibujar_texto_centrado(draw, ancho, 54, t_subcab1, font_cab_linea1, (255, 255, 255))
+    dibujar_texto_centrado(draw, ancho, 82, t_subcab2, font_cab_linea2, (191, 219, 254))
+    dibujar_texto_centrado(draw, ancho, 110, t_subcab3, font_cab_linea2, (253, 230, 138))
+
     t_part = texto_seguro(f"PARTICIPANTE: {orden['cliente_nombre'].upper()}", u_ok)
     t_doc = texto_seguro(f"Cédula: {orden['cliente_cedula']}   |   Teléfono: {orden['cliente_telefono']}   |   Orden: {orden['codigo_orden']}", u_ok)
     t_pago = texto_seguro(f"Pago Validado: {orden['banco_origen']} (Ref: #{orden['referencia']})", u_ok)
 
-    draw.text((28, 144), t_part, fill=(15, 23, 42), font=font_md)
-    draw.text((28, 174), t_doc, fill=(30, 41, 59), font=font_reg)
-    draw.text((28, 203), t_pago, fill=(6, 95, 70), font=font_md)
+    draw.text((28, 162), t_part, fill=(15, 23, 42), font=font_md)
+    draw.text((28, 192), t_doc, fill=(30, 41, 59), font=font_reg)
+    draw.text((28, 221), t_pago, fill=(6, 95, 70), font=font_md)
 
-    # Caja interior azul cielo pastel para resaltar los números asignados
-    draw.rectangle([28, 240, 580, 396], fill=(239, 246, 255), outline=(147, 197, 253), width=2)
-    draw.text((44, 250), texto_seguro("TUS NÚMEROS DE LA SUERTE:", u_ok), fill=(30, 58, 138), font=font_md)
+    draw.rectangle([28, 258, 580, 420], fill=(239, 246, 255), outline=(147, 197, 253), width=2)
+    etiqueta_modo = "TUS NÚMEROS ELEGIDOS:" if orden.get("modo_asignacion") == "MANUAL" else "TUS NÚMEROS DE LA SUERTE:"
+    draw.text((44, 268), texto_seguro(etiqueta_modo, u_ok), fill=(30, 58, 138), font=font_md)
 
     nums = orden["numeros_asignados"].split(",")
     texto_nums = "   ".join([f"[{n}]" for n in nums])
@@ -922,33 +1403,48 @@ def generar_imagen_ticket(orden: dict, empresa: str, premio_rifa: str, loteria: 
         mitad = len(nums) // 2
         linea1 = "  ".join([f"[{n}]" for n in nums[:mitad]])
         linea2 = "  ".join([f"[{n}]" for n in nums[mitad:]])
-        draw.text((44, 288), linea1, fill=(15, 23, 42), font=font_num)
-        draw.text((44, 332), linea2, fill=(15, 23, 42), font=font_num)
+        draw.text((44, 308), linea1, fill=(15, 23, 42), font=font_num)
+        draw.text((44, 352), linea2, fill=(15, 23, 42), font=font_num)
     else:
-        draw.text((44, 306), texto_nums, fill=(15, 23, 42), font=font_num)
+        draw.text((44, 326), texto_nums, fill=(15, 23, 42), font=font_num)
 
-    # Pie con firma criptográfica
     firma = orden.get("hash_seguridad") or "VALIDO-SATHYA"
-    draw.text((28, 416), texto_seguro(f"Sello Digital de Seguridad: {firma[:28]}...", u_ok), fill=(71, 85, 105), font=font_sm)
-    draw.text((28, 442), texto_seguro("Sistema RifaAI Pro • Tecnología Producciones e Inversiones Sathya", u_ok), fill=(30, 58, 138), font=font_sm)
+    draw.text((28, 442), texto_seguro(f"Sello Digital de Seguridad: {firma[:28]}...", u_ok), fill=(71, 85, 105), font=font_sm)
+    draw.text((28, 468), texto_seguro("Sistema RifaAI Pro • Tecnología Producciones e Inversiones Sathya", u_ok), fill=(30, 58, 138), font=font_sm)
 
-    # Código QR sobre tarjeta blanca a la derecha
-    draw.rectangle([604, 146, 826, 396], fill=(255, 255, 255), outline=(217, 119, 6), width=2)
+    draw.rectangle([604, 164, 826, 420], fill=(255, 255, 255), outline=(217, 119, 6), width=2)
     qr = qrcode.QRCode(box_size=6, border=2)
-    qr.add_data(f"VALIDO|{empresa}|{orden['codigo_orden']}|{orden['cliente_cedula']}|{orden['numeros_asignados']}|{firma[:12]}")
+    qr.add_data(f"VALIDO|{empresa}|S{orden.get('sorteo_id', 1)}|{orden['codigo_orden']}|{orden['cliente_cedula']}|{orden['numeros_asignados']}|{firma[:12]}")
     qr.make(fit=True)
     qr_img = qr.make_image(fill_color="black", back_color="white").resize((198, 198))
-    img.paste(qr_img, (616, 156))
-    draw.text((626, 365), texto_seguro("ESCANEA PARA VERIFICAR", u_ok), fill=(180, 83, 9), font=font_sm)
+    img.paste(qr_img, (616, 174))
+    draw.text((626, 386), texto_seguro("ESCANEA PARA VERIFICAR", u_ok), fill=(180, 83, 9), font=font_sm)
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
 
 # ==============================================================================
-# BARRA LATERAL: DATOS DE LA EMPRESA, TODOS LOS DATOS DE LA RIFA Y LICENCIA
+# INICIALIZAR BASE DE DATOS ANTES DE RENDERIZAR CONTROLES
+# ==============================================================================
+init_db()
+cuentas_activas = obtener_cuentas_receptoras()
+
+# ==============================================================================
+# BARRA LATERAL: SELECTOR DE SORTEO ACTIVO (1-3), CONFIGURACIÓN Y LICENCIA
 # ==============================================================================
 with st.sidebar:
+    st.markdown("## 🎯 Sorteo Activo (Hasta 3 Simultáneos)")
+    sorteo_activo_id = st.radio(
+        "Selecciona el sorteo que deseas operar:",
+        options=[1, 2, 3],
+        format_func=lambda sid: f"🎟️ {obtener_config_sorteo(sid).get('nombre_sorteo', f'Sorteo {sid}')}",
+        horizontal=False
+    )
+
+    cfg_actual = obtener_config_sorteo(sorteo_activo_id)
+
+    st.divider()
     st.markdown("## 🏢 Datos de la Empresa")
     nombre_empresa = st.text_input("Nombre Comercial", value="Galíndez Motos")
     eslogan_empresa = st.text_input("Eslogan (Opcional)", value="Alegrando Corazones ❤️")
@@ -957,50 +1453,103 @@ with st.sidebar:
     tlf_empresa = st.text_input("Teléfonos de Atención", value="+58 414-7015053")
 
     st.divider()
-    st.markdown("## 🚙 Datos Completos del Sorteo")
-    premio_rifa = st.text_input(
-        "Sorteo de:",
-        value="Toyota Autana 2006 Full Sonido + Moto Suzuki 2026 + $1,000"
-    )
-    loteria_ref = st.text_input("Por Lotería de:", value="Lotería Oficial / Triple Zulia")
-    triples_ref = st.text_input("Modalidad / Triples:", value="Triple A - Triple B - Triple C")
+    st.markdown(f"## 🚙 Configuración del Sorteo #{sorteo_activo_id}")
+    with st.form(f"form_config_sorteo_{sorteo_activo_id}"):
+        nombre_sorteo_in = st.text_input("Identificador del Sorteo:", value=cfg_actual.get("nombre_sorteo", f"Sorteo {sorteo_activo_id}"))
+        premio_rifa_in = st.text_input("Título / Resumen del Premio:", value=cfg_actual.get("premio_principal", ""))
+        loteria_ref_in = st.text_input("Por Lotería de:", value=cfg_actual.get("loteria", ""))
 
-    col_fh1, col_fh2 = st.columns(2)
-    with col_fh1:
-        fecha_sorteo = st.text_input("Fecha:", value="Sáb. 05 Dic 2026")
-    with col_fh2:
-        hora_sorteo = st.text_input("Hora:", value="10:10 PM")
+        col_fh1, col_fh2 = st.columns(2)
+        with col_fh1:
+            fecha_sorteo_in = st.text_input("Fecha:", value=cfg_actual.get("fecha_sorteo", ""))
+        with col_fh2:
+            hora_sorteo_in = st.text_input("Hora:", value=cfg_actual.get("hora_sorteo", ""))
 
-    opcion_rango = st.selectbox(
-        "Cantidad y Rango de Números",
-        options=[
+        opciones_rango = [
             "1,000 Números (Rango 000 al 999)",
             "10,000 Números (Rango 0000 al 9999)",
             "100,000 Números (Rango 00000 al 99999)"
-        ],
-        index=0
-    )
-    if "1,000" in opcion_rango:
-        total_numeros = 1000
-        etiqueta_rango = "000 al 999"
-    elif "10,000" in opcion_rango:
-        total_numeros = 10000
-        etiqueta_rango = "0000 al 9999"
-    else:
-        total_numeros = 100000
-        etiqueta_rango = "00000 al 99999"
+        ]
+        tot_guardado = int(cfg_actual.get("total_numeros", 1000))
+        idx_rango = 0 if tot_guardado == 1000 else (1 if tot_guardado == 10000 else 2)
+        opcion_rango_in = st.selectbox(
+            "Cantidad y Rango de Números",
+            options=opciones_rango,
+            index=idx_rango
+        )
+        if "1,000" in opcion_rango_in:
+            nuevo_tot_nros = 1000
+        elif "10,000" in opcion_rango_in:
+            nuevo_tot_nros = 10000
+        else:
+            nuevo_tot_nros = 100000
 
-    col_p1, col_p2 = st.columns(2)
-    with col_p1:
-        precio_1_ticket = st.number_input("1 Ticket ($)", min_value=1.0, value=55.0, step=1.0)
-    with col_p2:
-        precio_promo_2 = st.number_input("2+ Tickets c/u ($)", min_value=1.0, value=50.0, step=1.0)
+        st.markdown("#### 🏆 Premios y Asignación por Triple")
+        num_premios_in = st.selectbox(
+            "¿Cuántos premios activos tiene este sorteo?",
+            options=[1, 2, 3],
+            index=max(0, min(2, int(cfg_actual.get("num_premios", 3)) - 1))
+        )
 
-    col_t1, col_t2 = st.columns(2)
-    with col_t1:
-        tasa_bcv = st.number_input("Tasa Bs / $", min_value=1.0, value=65.50, step=0.5)
-    with col_t2:
-        tasa_cop = st.number_input("Tasa COP / $", min_value=100.0, value=4200.0, step=50.0)
+        p1_desc_in = st.text_input("Premio 1:", value=cfg_actual.get("p1_desc", ""))
+        p1_triple_in = st.text_input("Adjudicado a (Premio 1):", value=cfg_actual.get("p1_triple", "Triple A"))
+
+        p2_desc_in = st.text_input("Premio 2 (si aplica):", value=cfg_actual.get("p2_desc", ""))
+        p2_triple_in = st.text_input("Adjudicado a (Premio 2):", value=cfg_actual.get("p2_triple", "Triple B"))
+
+        p3_desc_in = st.text_input("Premio 3 (si aplica):", value=cfg_actual.get("p3_desc", ""))
+        p3_triple_in = st.text_input("Adjudicado a (Premio 3):", value=cfg_actual.get("p3_triple", "Triple C"))
+
+        st.markdown("#### 💵 Tarifas y Tasas de este Sorteo")
+        col_p1, col_p2 = st.columns(2)
+        with col_p1:
+            precio_1_in = st.number_input("1 Ticket ($)", min_value=1.0, value=float(cfg_actual.get("precio_1", 55.0)), step=1.0)
+        with col_p2:
+            precio_promo_in = st.number_input("2+ Tickets c/u ($)", min_value=1.0, value=float(cfg_actual.get("precio_promo", 50.0)), step=1.0)
+
+        col_t1, col_t2 = st.columns(2)
+        with col_t1:
+            tasa_bcv_in = st.number_input("Tasa Bs / $", min_value=1.0, value=float(cfg_actual.get("tasa_bcv", 65.50)), step=0.5)
+        with col_t2:
+            tasa_cop_in = st.number_input("Tasa COP / $", min_value=100.0, value=float(cfg_actual.get("tasa_cop", 4200.0)), step=50.0)
+
+        btn_guardar_sorteo = st.form_submit_button(f"💾 Guardar Datos del Sorteo #{sorteo_activo_id}", type="primary", use_container_width=True)
+        if btn_guardar_sorteo:
+            guardar_config_sorteo(sorteo_activo_id, {
+                "nombre_sorteo": nombre_sorteo_in.strip() or f"Sorteo {sorteo_activo_id}",
+                "premio_principal": premio_rifa_in.strip(),
+                "loteria": loteria_ref_in.strip(),
+                "fecha_sorteo": fecha_sorteo_in.strip(),
+                "hora_sorteo": hora_sorteo_in.strip(),
+                "total_numeros": nuevo_tot_nros,
+                "precio_1": precio_1_in,
+                "precio_promo": precio_promo_in,
+                "tasa_bcv": tasa_bcv_in,
+                "tasa_cop": tasa_cop_in,
+                "num_premios": num_premios_in,
+                "p1_desc": p1_desc_in.strip(),
+                "p1_triple": p1_triple_in.strip(),
+                "p2_desc": p2_desc_in.strip(),
+                "p2_triple": p2_triple_in.strip(),
+                "p3_desc": p3_desc_in.strip(),
+                "p3_triple": p3_triple_in.strip()
+            })
+            st.success(f"✅ Configuración del Sorteo #{sorteo_activo_id} guardada.")
+            st.rerun()
+
+    cfg_actual = obtener_config_sorteo(sorteo_activo_id)
+    etiqueta_sorteo = cfg_actual["nombre_sorteo"]
+    premio_rifa = cfg_actual["premio_principal"]
+    loteria_ref = cfg_actual["loteria"]
+    fecha_sorteo = cfg_actual["fecha_sorteo"]
+    hora_sorteo = cfg_actual["hora_sorteo"]
+    total_numeros = int(cfg_actual["total_numeros"])
+    etiqueta_rango = "000 al 999" if total_numeros == 1000 else ("0000 al 9999" if total_numeros == 10000 else "00000 al 99999")
+    precio_1_ticket = float(cfg_actual["precio_1"])
+    precio_promo_2 = float(cfg_actual["precio_promo"])
+    tasa_bcv = float(cfg_actual["tasa_bcv"])
+    tasa_cop = float(cfg_actual["tasa_cop"])
+    linea_premios_cab, bloque_premios_wa = construir_resumen_premios(cfg_actual)
 
     num_operadores = st.number_input(
         "Nro. de Operadores actuales (WhatsApp)",
@@ -1011,7 +1560,7 @@ with st.sidebar:
     )
 
     st.divider()
-    st.markdown("## ⚙️ Conexión IA y Demo")
+    st.markdown("## ⚙️ Conexión IA y Separación Demo / Real")
     clave_secreta = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
     api_key = st.text_input(
         "🔑 API Key Google Gemini",
@@ -1020,10 +1569,14 @@ with st.sidebar:
         help="Opcional en modo demo. Úsala para leer captures reales con IA."
     )
 
-    if st.button("📥 Cargar 4 Escenarios de Prueba", use_container_width=True):
-        init_db(total_numeros)
-        cargar_escenarios_demo(precio_1_ticket, precio_promo_2, tasa_bcv, tasa_cop)
-        st.success("¡4 escenarios cargados en Pestaña 2!")
+    if st.button(f"📥 Cargar Escenarios Demo en Sorteo #{sorteo_activo_id}", use_container_width=True):
+        cargar_escenarios_demo(sorteo_activo_id, cfg_actual)
+        st.success(f"¡4 escenarios de prueba cargados en {etiqueta_sorteo}!")
+        st.rerun()
+
+    if st.button("🧹 Limpiar Solo Datos Demo (Conservar Operación Real)", use_container_width=True):
+        limpiar_solo_datos_demo()
+        st.success("✅ Datos de demostración eliminados. Las ventas reales siguen intactas.")
         st.rerun()
 
     st.divider()
@@ -1034,84 +1587,258 @@ with st.sidebar:
     else:
         st.error("Estado: VENCIDA • Ventas congeladas (Histórico intacto)")
 
-    confirmar_reset = st.checkbox("Confirmar reinicio de datos", value=False)
-    if st.button("🗑️ Reiniciar Base de Datos Demo", use_container_width=True, disabled=not confirmar_reset):
+    confirmar_reset = st.checkbox("Confirmar reinicio total (Demo + Real)", value=False)
+    if st.button("🗑️ Reiniciar TODA la Base de Datos", use_container_width=True, disabled=not confirmar_reset):
         conn = sqlite3.connect(DB_PATH)
         c = conn.cursor()
-        c.execute("DELETE FROM ordenes_v4")
-        c.execute("DELETE FROM boletos_v4")
+        c.execute("DELETE FROM ordenes_v5")
+        c.execute("UPDATE boletos_v5 SET estado = 'DISPONIBLE', orden_id = NULL")
         conn.commit()
         conn.close()
-        init_db(total_numeros)
         st.rerun()
 
-init_db(total_numeros)
-cuentas_activas = obtener_cuentas_receptoras()
-
 # ==============================================================================
-# 1. CINTILLO AMARILLO DE AUTORÍA ARRIBA SOBRE TODO (EN 2 LÍNEAS)
-# 2. ENCABEZADO CORPORATIVO CENTRADO (SIN LÍNEAS EN BLANCO QUE ROMPAN EL HTML)
+# 1. CINTILLO AMARILLO DE AUTORÍA + INDICADOR DE MODO DEMO VS OPERACIÓN REAL
+# 2. ENCABEZADO CORPORATIVO CENTRADO CON PREMIOS POR TRIPLE
 # ==============================================================================
+total_demos_activas = contar_ordenes_demo()
 eslogan_limpio = eslogan_empresa.strip()
 bloque_eslogan = f'<div class="empresa-eslogan">({eslogan_limpio})</div>' if eslogan_limpio else ''
 
+if total_demos_activas > 0:
+    banner_entorno = (
+        f'<div class="cintillo-modo-demo">'
+        f'🧪 ENTORNO MIXTO / DEMOSTRACIÓN: Hay {total_demos_activas} orden(es) de prueba etiquetadas como [DEMO]. '
+        f'Usa el botón «🧹 Limpiar Solo Datos Demo» en la barra lateral para dejar solo la operación real.'
+        f'</div>'
+    )
+else:
+    banner_entorno = (
+        '<div class="cintillo-modo-real">'
+        '✅ OPERACIÓN REAL LIMPIA: Sin datos de prueba cargados en el sistema.'
+        '</div>'
+    )
+
 html_cabecera = (
     '<div class="cintillo-autor">'
-    '<div>🎟️ RifaAI Pro — Automatización Inteligente de Rifas</div>'
+    '<div>🎟️ RifaAI Pro — Automatización Inteligente Multi-Rifa (Hasta 3 Sorteos Simultáneos)</div>'
     '<div>Auditoría OCR + Control Antifraude • Producciones e Inversiones Sathya</div>'
     '</div>'
+    f'{banner_entorno}'
     '<div class="empresa-header">'
+    f'<div class="sorteo-pill-header">🎯 OPERANDO: {etiqueta_sorteo.upper()} (ID #{sorteo_activo_id})</div>'
     f'<div class="empresa-titulo">{nombre_empresa}</div>'
     f'{bloque_eslogan}'
     f'<div class="empresa-rif-ciudad">RIF {rif_empresa} - {ubicacion_empresa}</div>'
     f'<div class="empresa-tlfs">Tlfs.: {tlf_empresa}</div>'
     '<div class="sorteo-banner">'
     f'🏆 <b>Sorteo de:</b> {premio_rifa}<br>'
-    f'🎱 <b>Por Lotería de:</b> {loteria_ref} &nbsp;|&nbsp; <b>Triples:</b> {triples_ref}<br>'
+    f'🎱 <b>Por Lotería de:</b> {loteria_ref} &nbsp;|&nbsp; '
     f'📅 <b>Fecha:</b> {fecha_sorteo} &nbsp;|&nbsp; ⏰ <b>Hora:</b> {hora_sorteo} &nbsp;|&nbsp; '
-    f'🎟️ <b>Sorteo:</b> {total_numeros:,} Nros.'
+    f'🎟️ <b>Emisión:</b> {total_numeros:,} Nros. ({etiqueta_rango})'
+    f'<div class="premios-triples-strip">🏅 {linea_premios_cab}</div>'
     '</div>'
     '</div>'
 )
 st.markdown(html_cabecera, unsafe_allow_html=True)
 
 # ==============================================================================
-# INTERRUPTOR DE MODO VIGILANCIA EN VIVO + BOTÓN DE REPORTE EN VOZ LATINA
+# INTERRUPTOR DE VIGILANCIA EN VIVO + BOTÓN MATRIZ DE BOLETOS + ESCUCHAR REPORTE
 # ==============================================================================
 if "voz_trigger_count" not in st.session_state:
     st.session_state["voz_trigger_count"] = 0
+if "mostrar_matriz" not in st.session_state:
+    st.session_state["mostrar_matriz"] = False
+if "matriz_zoom" not in st.session_state:
+    st.session_state["matriz_zoom"] = 100
 
-col_top_vig, col_top_voz = st.columns([1.6, 1.0], gap="medium")
+col_top_vig, col_top_mat, col_top_voz = st.columns([1.45, 1.0, 1.0], gap="medium")
 with col_top_vig:
     modo_vigilancia = st.toggle(
-        "📡 Modo Vigilancia en Vivo (Auto-actualizar cada 15s)",
+        "📡 Modo Vigilancia en Vivo (15s)",
         value=False,
         help="Actívalo para monitorear ventas y órdenes entrantes en tiempo real sin tocar la pantalla. Apágalo mientras escribes o editas datos."
     )
+with col_top_mat:
+    etiqueta_btn_matriz = "✖️ Cerrar Matriz de Boletos" if st.session_state["mostrar_matriz"] else "🔢 Matriz de Boletos"
+    if st.button(
+        etiqueta_btn_matriz,
+        use_container_width=True,
+        help="Muestra la cuadrícula visual de números vendidos (rojo) y disponibles (negro) con zoom +/- y resumen de cierre."
+    ):
+        st.session_state["mostrar_matriz"] = not st.session_state["mostrar_matriz"]
+        st.rerun()
 with col_top_voz:
     btn_escuchar_reporte = st.button(
         "🔊 Escuchar Reporte",
         type="primary",
         use_container_width=True,
-        help="Genera y lee en voz alta en español latinoamericano el resumen actual de ventas, cola y recaudación."
+        help="Genera y lee en voz alta en español latinoamericano el resumen actual del sorteo seleccionado."
     )
+
+# ==============================================================================
+# PANEL DESPLEGABLE: MATRIZ DE BOLETOS + RESUMEN DE CIERRE + ZOOM +/- + SCROLL
+# ==============================================================================
+if st.session_state.get("mostrar_matriz", False):
+    boletos_matriz = obtener_boletos_sorteo_matriz(sorteo_activo_id)
+    total_mat = len(boletos_matriz)
+    vendidos_mat = sum(1 for _, est, _, _ in boletos_matriz if est == "PAGADO")
+    apartados_mat = sum(1 for _, est, _, _ in boletos_matriz if est == "APARTADO")
+    disponibles_mat = sum(1 for _, est, _, _ in boletos_matriz if est == "DISPONIBLE")
+    faltan_cierre = total_mat - vendidos_mat
+    avance_pct = round((vendidos_mat / total_mat) * 100, 1) if total_mat > 0 else 0.0
+
+    st.markdown("<div class='matriz-panel-wrapper'>", unsafe_allow_html=True)
+
+    # 1. Barra de resumen rápido superior (cierre del sorteo de un vistazo)
+    st.markdown(
+        f"<div class='matriz-resumen-bar'>"
+        f"<span class='matriz-stat-total'>🎟️ {etiqueta_sorteo} — Total: {total_mat:,}</span>"
+        f"<span class='matriz-stat-vendido'>🔴 Vendidos: {vendidos_mat:,} ({avance_pct}%)</span>"
+        f"<span class='matriz-stat-apartado'>⏳ Apartados: {apartados_mat:,}</span>"
+        f"<span class='matriz-stat-disponible'>⬛ Disponibles: {disponibles_mat:,}</span>"
+        f"<span class='matriz-stat-cierre'>🏁 Faltan para cierre: {faltan_cierre:,}</span>"
+        f"</div>",
+        unsafe_allow_html=True
+    )
+
+    # 2. Barra de controles: Filtro rápido + Controles de zoom ➖ / ➕ + Bloque (si > 1000)
+    col_mf1, col_mf2, col_mz_menos, col_mz_info, col_mz_mas = st.columns([2.1, 1.5, 0.55, 0.9, 0.55], gap="small")
+
+    with col_mf1:
+        filtro_matriz = st.radio(
+            "Filtrar vista de números:",
+            options=["Todos", "Solo vendidos / apartados", "Solo disponibles"],
+            horizontal=True,
+            label_visibility="collapsed"
+        )
+
+    with col_mf2:
+        if total_mat > 1000:
+            num_bloques = (total_mat + 999) // 1000
+            digitos_b = len(str(total_mat - 1))
+            opciones_bloques = [
+                f"Bloque {b+1}: {b*1000:0{digitos_b}d} al {min((b+1)*1000 - 1, total_mat - 1):0{digitos_b}d}"
+                for b in range(num_bloques)
+            ]
+            bloque_sel = st.selectbox("Rango visible:", opciones_bloques, label_visibility="collapsed")
+            idx_bloque = opciones_bloques.index(bloque_sel)
+            boletos_visibles = boletos_matriz[idx_bloque * 1000 : (idx_bloque + 1) * 1000]
+        else:
+            st.markdown(
+                f"<div style='padding-top:6px; font-weight:700; color:#1e3a8a; font-size:14.5px;'>"
+                f"📋 Rango completo: {etiqueta_rango}"
+                f"</div>",
+                unsafe_allow_html=True
+            )
+            boletos_visibles = boletos_matriz
+
+    with col_mz_menos:
+        if st.button("➖", key="zoom_menos_mat", use_container_width=True, help="Reducir tamaño de la cuadrícula"):
+            st.session_state["matriz_zoom"] = max(65, st.session_state["matriz_zoom"] - 15)
+            st.rerun()
+
+    with col_mz_info:
+        st.markdown(
+            f"<div style='text-align:center; padding-top:7px; font-weight:800; color:#0f172a; font-size:14px;'>"
+            f"🔍 {st.session_state['matriz_zoom']}%"
+            f"</div>",
+            unsafe_allow_html=True
+        )
+
+    with col_mz_mas:
+        if st.button("➕", key="zoom_mas_mat", use_container_width=True, help="Ampliar tamaño de la cuadrícula"):
+            st.session_state["matriz_zoom"] = min(190, st.session_state["matriz_zoom"] + 15)
+            st.rerun()
+
+    # Leyenda visual de colores
+    st.markdown(
+        "<div class='matriz-leyenda'>"
+        "<span><i class='leyenda-chip-vendido'></i>Vendido / Pagado (Rojo)</span>"
+        "<span><i class='leyenda-chip-apartado'></i>Apartado en Revisión (Rojo / Ámbar)</span>"
+        "<span><i class='leyenda-chip-disponible'></i>Disponible (Negro / Oscuro)</span>"
+        "<span style='color:#475569; font-weight:600;'>↔️ Desliza horizontal o verticalmente dentro del recuadro</span>"
+        "</div>",
+        unsafe_allow_html=True
+    )
+
+    # Aplicar filtro seleccionado
+    if filtro_matriz == "Solo vendidos / apartados":
+        boletos_filtrados = [b for b in boletos_visibles if b[1] in ("PAGADO", "APARTADO")]
+    elif filtro_matriz == "Solo disponibles":
+        boletos_filtrados = [b for b in boletos_visibles if b[1] == "DISPONIBLE"]
+    else:
+        boletos_filtrados = boletos_visibles
+
+    # 3. Construcción de la cuadrícula HTML con zoom escalable y contenedor desplazable (overflow: auto)
+    escala = st.session_state["matriz_zoom"] / 100.0
+    celda_min_w = max(38, int(round(56 * escala)))
+    fuente_px = max(11, int(round(15 * escala)))
+    pad_v = max(4, int(round(8 * escala)))
+    pad_h = max(3, int(round(6 * escala)))
+    gap_px = max(3, int(round(5 * escala)))
+
+    if not boletos_filtrados:
+        st.info("No hay números que coincidan con el filtro seleccionado en este bloque.")
+    else:
+        celdas_html = []
+        for num, est, cli_nom, cod_ord in boletos_filtrados:
+            if est == "PAGADO":
+                estilo_celda = (
+                    "background-color:#fee2e2; color:#dc2626; border:1.5px solid #dc2626; font-weight:800;"
+                )
+                tooltip = f"Número {num} — VENDIDO a {cli_nom} ({cod_ord})"
+            elif est == "APARTADO":
+                estilo_celda = (
+                    "background-color:#ffedd5; color:#b91c1c; border:1.5px dashed #dc2626; font-weight:800;"
+                )
+                tooltip = f"Número {num} — APARTADO EN REVISIÓN ({cli_nom} | {cod_ord})"
+            else:
+                estilo_celda = (
+                    "background-color:#ffffff; color:#0f172a; border:1px solid #94a3b8; font-weight:700;"
+                )
+                tooltip = f"Número {num} — DISPONIBLE"
+
+            celdas_html.append(
+                f"<div title='{tooltip}' style='{estilo_celda} "
+                f"text-align:center; border-radius:6px; padding:{pad_v}px {pad_h}px; "
+                f"font-size:{fuente_px}px; font-family:monospace; user-select:all;'>"
+                f"{num}</div>"
+            )
+
+        html_matriz_scroll = (
+            f"<div style='width:100%; max-height:430px; overflow:auto; "
+            f"border:1.5px solid #cbd5e1; border-radius:10px; padding:10px; background-color:#f8fafc;'>"
+            f"<div style='display:grid; grid-template-columns:repeat(auto-fill, minmax({celda_min_w}px, 1fr)); "
+            f"gap:{gap_px}px; min-width:max-content;'>"
+            f"{''.join(celdas_html)}"
+            f"</div>"
+            f"</div>"
+        )
+        st.markdown(html_matriz_scroll, unsafe_allow_html=True)
+
+    st.markdown("</div>", unsafe_allow_html=True)
 
 if btn_escuchar_reporte:
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    c.execute("SELECT COUNT(*) FROM boletos_v4 WHERE estado = 'PAGADO'")
+    c.execute("SELECT COUNT(*) FROM boletos_v5 WHERE sorteo_id = ? AND estado = 'PAGADO'", (sorteo_activo_id,))
     vendidos_voz = c.fetchone()[0]
-    c.execute("SELECT COUNT(*) FROM ordenes_v4 WHERE estado = 'EN_REVISION'")
+    c.execute("SELECT COUNT(*) FROM boletos_v5 WHERE sorteo_id = ? AND estado = 'APARTADO'", (sorteo_activo_id,))
+    apartados_voz = c.fetchone()[0]
+    c.execute("SELECT COUNT(*) FROM ordenes_v5 WHERE sorteo_id = ? AND estado = 'EN_REVISION'", (sorteo_activo_id,))
     pendientes_voz = c.fetchone()[0]
-    c.execute("SELECT COALESCE(SUM(monto_esperado_usd), 0) FROM ordenes_v4 WHERE estado = 'APROBADO'")
+    c.execute("SELECT COALESCE(SUM(monto_esperado_usd), 0) FROM ordenes_v5 WHERE sorteo_id = ? AND estado = 'APROBADO'", (sorteo_activo_id,))
     recaudado_usd_voz = c.fetchone()[0]
     conn.close()
 
     rec_bs_voz = recaudado_usd_voz * tasa_bcv
     texto_rep = construir_texto_reporte_voz(
         nombre_empresa,
+        etiqueta_sorteo,
         premio_rifa,
         vendidos_voz,
+        apartados_voz,
         total_numeros,
         pendientes_voz,
         recaudado_usd_voz,
@@ -1132,7 +1859,7 @@ if st.session_state.get("reporte_voz_texto"):
         )
 
     st.markdown(
-        f"<div class='reporte-voz-box'>🗣️ <b>Resumen del Reporte Ejecutivo:</b><br>{st.session_state['reporte_voz_texto']}</div>",
+        f"<div class='reporte-voz-box'>🗣️ <b>Resumen del Reporte Ejecutivo ({etiqueta_sorteo}):</b><br>{st.session_state['reporte_voz_texto']}</div>",
         unsafe_allow_html=True
     )
 
@@ -1141,11 +1868,13 @@ intervalo_refresco = "15s" if modo_vigilancia else None
 def _renderizar_metricas_contenido():
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    c.execute("SELECT COUNT(*) FROM boletos_v4 WHERE estado = 'PAGADO'")
+    c.execute("SELECT COUNT(*) FROM boletos_v5 WHERE sorteo_id = ? AND estado = 'PAGADO'", (sorteo_activo_id,))
     vendidos = c.fetchone()[0]
-    c.execute("SELECT COUNT(*) FROM ordenes_v4 WHERE estado = 'EN_REVISION'")
+    c.execute("SELECT COUNT(*) FROM boletos_v5 WHERE sorteo_id = ? AND estado = 'APARTADO'", (sorteo_activo_id,))
+    apartados = c.fetchone()[0]
+    c.execute("SELECT COUNT(*) FROM ordenes_v5 WHERE sorteo_id = ? AND estado = 'EN_REVISION'", (sorteo_activo_id,))
     pendientes = c.fetchone()[0]
-    c.execute("SELECT COALESCE(SUM(monto_esperado_usd), 0) FROM ordenes_v4 WHERE estado = 'APROBADO'")
+    c.execute("SELECT COALESCE(SUM(monto_esperado_usd), 0) FROM ordenes_v5 WHERE sorteo_id = ? AND estado = 'APROBADO'", (sorteo_activo_id,))
     recaudado_usd = c.fetchone()[0]
     conn.close()
 
@@ -1156,18 +1885,19 @@ def _renderizar_metricas_contenido():
     hora_sync_ve = formatear_hora_12h(obtener_hora_venezuela().time(), incluir_segundos=True)
     estado_texto = "🟢 Vigilancia activa (refresco cada 15s)" if modo_vigilancia else "⏸️ Actualización manual"
     st.markdown(
-        f"<div class='vigilancia-badge'>{estado_texto} &nbsp;|&nbsp; "
+        f"<div class='vigilancia-badge'>🎯 {etiqueta_sorteo} &nbsp;|&nbsp; {estado_texto} &nbsp;|&nbsp; "
         f"🕒 Última actualización (Hora Venezuela): <b>{hora_sync_ve}</b></div>",
         unsafe_allow_html=True
     )
 
-    # Cuadrícula 2x2 para visualización horizontal perfecta sin recortes
     fila1_col1, fila1_col2 = st.columns(2)
     with fila1_col1:
         st.metric(
             label=f"Boletos Vendidos (Rango {etiqueta_rango})",
             value=f"{vendidos:,} / {total_numeros:,}"
         )
+        if apartados > 0:
+            st.markdown(f"<span style='color:#92400e; font-size:14.5px; font-weight:600;'>⏳ {apartados} número(s) pre-reservados en revisión</span>", unsafe_allow_html=True)
     with fila1_col2:
         st.metric(
             label="Órdenes por Aprobar (Semáforo)",
@@ -1201,7 +1931,7 @@ st.divider()
 # PESTAÑAS PRINCIPALES (5 PESTAÑAS)
 # ==============================================================================
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
-    "📱 1. Simulador Cliente",
+    "📱 1. Toma de Pedidos / Cliente",
     "🚦 2. Panel Supervisor (1-Clic)",
     "🔍 3. Buscador Público",
     "📘 4. Manuales de Uso",
@@ -1209,7 +1939,7 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
 ])
 
 # ==============================================================================
-# PESTAÑA 1: SIMULADOR DE CLIENTE WHATSAPP + EXTRACCIÓN OCR
+# PESTAÑA 1: TOMA DE PEDIDOS / SIMULADOR DE CLIENTE + SELECCIÓN MANUAL O AZAR
 # ==============================================================================
 with tab1:
     if not licencia_activa:
@@ -1218,7 +1948,14 @@ with tab1:
         col_form, col_ia = st.columns([1, 1], gap="large")
 
         with col_form:
-            st.subheader("Datos del Participante")
+            st.subheader(f"Registro de Participante — {etiqueta_sorteo}")
+            tipo_registro = st.radio(
+                "🏷️ Tipo de operación:",
+                options=["✅ Venta Real", "🧪 Prueba / Simulación Demo"],
+                horizontal=True
+            )
+            es_orden_demo = 1 if "Demo" in tipo_registro else 0
+
             nombre = st.text_input("Nombre y Apellido", placeholder="Ej: Carlos Pérez")
             cedula = st.text_input("Cédula de Identidad", placeholder="Ej: V-18.456.789")
             telefono = st.text_input("WhatsApp", placeholder="Ej: 0414-7015053")
@@ -1228,6 +1965,52 @@ with tab1:
                 max_value=100,
                 value=2
             )
+
+            modo_asignacion_ui = st.radio(
+                "🎯 Modo de asignación de números:",
+                options=[
+                    "🎲 Aleatorio por el sistema",
+                    "🔢 Solicitado por el cliente"
+                ],
+                horizontal=True
+            )
+
+            numeros_manuales_validos = []
+            completar_faltantes_azar = True
+            bloqueo_manual = False
+
+            if "Solicitado por el cliente" in modo_asignacion_ui:
+                digitos_ej = len(str(total_numeros - 1))
+                ejemplo_fmt = ", ".join([f"{n:0{digitos_ej}d}" for n in [7, 123][:int(cantidad)]])
+                entrada_manual = st.text_input(
+                    f"Ingresa los números deseados (Rango {etiqueta_rango}, separados por coma):",
+                    placeholder=f"Ej: {ejemplo_fmt}"
+                )
+                completar_faltantes_azar = st.checkbox(
+                    "Si ingresas menos números que la cantidad comprada, completar el resto al azar",
+                    value=True
+                )
+
+                eval_manual = evaluar_numeros_solicitados(sorteo_activo_id, entrada_manual, total_numeros)
+                numeros_manuales_validos = eval_manual["disponibles"]
+
+                if eval_manual["invalidos"]:
+                    st.error(f"❌ Valores no numéricos ignorados: {', '.join(eval_manual['invalidos'])}")
+                if eval_manual["fuera_de_rango"]:
+                    st.error(f"❌ Números fuera del rango ({etiqueta_rango}): {', '.join(eval_manual['fuera_de_rango'])}")
+                if eval_manual["ocupados"]:
+                    detalle_oc = ", ".join([f"[{n}] ({est})" for n, est in eval_manual["ocupados"]])
+                    st.error(f"⛔ Números ya ocupados en {etiqueta_sorteo}: {detalle_oc}. Elige otros disponibles.")
+                    bloqueo_manual = True
+                if numeros_manuales_validos:
+                    st.success(f"✅ Disponibles para pre-reservar en {etiqueta_sorteo}: **{', '.join([f'[{n}]' for n in numeros_manuales_validos])}**")
+
+                if len(numeros_manuales_validos) > cantidad:
+                    st.warning(f"⚠️ Ingresaste {len(numeros_manuales_validos)} números pero la compra es por {cantidad} boleto(s). Ajusta la cantidad o quita números.")
+                    bloqueo_manual = True
+                elif len(numeros_manuales_validos) < cantidad and not completar_faltantes_azar:
+                    st.warning(f"⚠️ Faltan {cantidad - len(numeros_manuales_validos)} número(s) por elegir o activa la opción de completar al azar.")
+                    bloqueo_manual = True
 
             monto_total_usd = calcular_total_usd(cantidad, precio_1_ticket, precio_promo_2)
             monto_total_bs = monto_total_usd * tasa_bcv
@@ -1240,7 +2023,6 @@ with tab1:
                 f"• Nequi / Bancolombia: **`{monto_total_cop:,.0f} COP`**"
             )
 
-            # Mostrar cuentas receptoras activas al participante
             lineas_cuentas_html = ["<b>🏦 Cuentas Receptoras Oficiales (Configuradas en Pestaña 5):</b>"]
             if cuentas_activas.get("pm_activo"):
                 lineas_cuentas_html.append(
@@ -1257,11 +2039,11 @@ with tab1:
             if len(lineas_cuentas_html) > 1:
                 st.markdown(f"<div class='cuentas-box'>{'<br>'.join(lineas_cuentas_html)}</div>", unsafe_allow_html=True)
 
-            capture_muestra_bytes = generar_capture_muestra(monto_total_bs, nombre_empresa, cuentas_activas)
+            capture_muestra_bytes = generar_capture_muestra(monto_total_bs, nombre_empresa, cuentas_activas, etiqueta_sorteo)
             st.download_button(
                 label="📥 Descargar Capture Pago Móvil de Muestra (Para probar subida)",
                 data=capture_muestra_bytes,
-                file_name=f"Capture_{nombre_empresa.replace(' ', '')}_{int(monto_total_bs)}Bs.png",
+                file_name=f"Capture_S{sorteo_activo_id}_{nombre_empresa.replace(' ', '')}_{int(monto_total_bs)}Bs.png",
                 mime="image/png",
                 use_container_width=True
             )
@@ -1283,10 +2065,12 @@ with tab1:
             if btn_procesar:
                 if not nombre or not cedula or not telefono:
                     st.warning("⚠️ Por favor completa nombre, cédula y teléfono del comprador.")
+                elif "Solicitado por el cliente" in modo_asignacion_ui and (bloqueo_manual or (not numeros_manuales_validos and not completar_faltantes_azar)):
+                    st.error("⛔ Corrige los números solicitados antes de registrar la orden.")
                 elif not archivo_capture and not modo_simulado:
                     st.warning("⚠️ Sube una imagen del comprobante o activa la casilla de simulación.")
                 else:
-                    with st.spinner("🤖 Extrayendo datos bancarios, verificando cuenta receptora y duplicados..."):
+                    with st.spinner("🤖 Extrayendo datos bancarios, verificando cuenta receptora y pre-reservando boletos..."):
                         try:
                             if archivo_capture:
                                 img_pil = Image.open(archivo_capture)
@@ -1321,25 +2105,42 @@ with tab1:
                                 resultado_ia["semaforo"] = "ROJO"
                                 resultado_ia["motivo_alerta"] = motivo
 
-                            codigo_orden = f"ORD-{random.randint(1000, 9999)}"
+                            es_manual = "Solicitado por el cliente" in modo_asignacion_ui
+                            modo_db = "MANUAL" if es_manual else "ALEATORIO"
+                            solicitados_str = ",".join(numeros_manuales_validos) if es_manual else ""
+
+                            if es_manual and numeros_manuales_validos:
+                                motivo += f" | Pre-reserva manual en {etiqueta_sorteo}: [{solicitados_str}]."
+
+                            prefijo_cod = f"DEMO-S{sorteo_activo_id}" if es_orden_demo else f"ORD-S{sorteo_activo_id}"
+                            codigo_orden = f"{prefijo_cod}-{random.randint(1000, 9999)}"
+
                             conn = sqlite3.connect(DB_PATH)
                             c = conn.cursor()
                             c.execute("""
-                                INSERT INTO ordenes_v4 (
-                                    codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
-                                    cantidad_tickets, monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
+                                INSERT INTO ordenes_v5 (
+                                    sorteo_id, codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
+                                    cantidad_tickets, modo_asignacion, numeros_solicitados,
+                                    monto_esperado_usd, monto_esperado_ves, monto_esperado_cop,
                                     banco_origen, moneda_pago, monto_detectado, referencia, fecha_comprobante,
-                                    semaforo, motivo_alerta, estado, creado_en
-                                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EN_REVISION', ?)
+                                    semaforo, motivo_alerta, estado, es_demo, creado_en
+                                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EN_REVISION', ?, ?)
                             """, (
-                                codigo_orden, nombre, cedula, telefono,
-                                cantidad, monto_total_usd, monto_total_bs, monto_total_cop,
+                                sorteo_activo_id, codigo_orden, nombre, cedula, telefono,
+                                cantidad, modo_db, solicitados_str,
+                                monto_total_usd, monto_total_bs, monto_total_cop,
                                 banco_detectado, moneda_det, resultado_ia.get("monto_detectado", 0.0),
                                 ref_detectada, resultado_ia.get("fecha_comprobante", ""), semaforo,
-                                motivo, datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                                motivo, es_orden_demo, datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                             ))
+                            nueva_orden_id = c.lastrowid
                             conn.commit()
                             conn.close()
+
+                            if es_manual and numeros_manuales_validos:
+                                ok_reserva = prereservar_boletos_manuales(sorteo_activo_id, nueva_orden_id, numeros_manuales_validos)
+                                if not ok_reserva:
+                                    st.warning("⚠️ Uno de los números elegidos acaba de ser tomado hace un instante; al aprobar se completará automáticamente.")
 
                             if semaforo == "VERDE":
                                 st.success(f"🟢 **SEMÁFORO VERDE — Orden {codigo_orden} lista para aprobar**")
@@ -1361,13 +2162,13 @@ with tab1:
 # PESTAÑA 2: PANEL DEL ÚNICO SUPERVISOR (CON AUTO-REFRESCO EN MODO VIGILANCIA)
 # ==============================================================================
 with tab2:
-    st.subheader(f"🚦 Cola de Conciliación Rápida — {nombre_empresa} (1 Supervisor vs {num_operadores} Operadores)")
+    st.subheader(f"🚦 Cola de Conciliación — {etiqueta_sorteo} (1 Supervisor vs {num_operadores} Operadores)")
 
     def _renderizar_cola_supervisor_contenido():
         hora_cola_ve = formatear_hora_12h(obtener_hora_venezuela().time(), incluir_segundos=True)
         if modo_vigilancia:
             st.markdown(
-                f"<div class='vigilancia-badge'>📡 Cola sincronizada automáticamente cada 15s &nbsp;|&nbsp; "
+                f"<div class='vigilancia-badge'>📡 Cola sincronizada automáticamente cada 15s ({etiqueta_sorteo}) &nbsp;|&nbsp; "
                 f"🕒 Última revisión (Hora Venezuela): <b>{hora_cola_ve}</b></div>",
                 unsafe_allow_html=True
             )
@@ -1375,25 +2176,37 @@ with tab2:
         conn = sqlite3.connect(DB_PATH)
         conn.row_factory = sqlite3.Row
         c = conn.cursor()
-        c.execute("SELECT * FROM ordenes_v4 ORDER BY id DESC")
+        c.execute("SELECT * FROM ordenes_v5 WHERE sorteo_id = ? ORDER BY id DESC", (sorteo_activo_id,))
         ordenes = [dict(row) for row in c.fetchall()]
         conn.close()
 
         if not ordenes:
-            st.info("Aún no hay órdenes registradas. Usa el botón **'📥 Cargar 4 Escenarios de Prueba'** en el menú lateral o sube un comprobante en la Pestaña 1.")
+            st.info(f"Aún no hay órdenes registradas en **{etiqueta_sorteo}**. Usa el botón **'📥 Cargar Escenarios Demo'** en el menú lateral o registra una venta en la Pestaña 1.")
         else:
             for orden in ordenes:
                 with st.container(border=True):
                     c1, c2, c3 = st.columns([2.2, 2.2, 1.4])
 
                     icono = "🟢" if orden["semaforo"] == "VERDE" else ("🟡" if orden["semaforo"] == "AMARILLO" else "🔴")
+                    etiqueta_entorno = (
+                        "<span class='badge-demo-orden'>🧪 DEMO</span>"
+                        if orden.get("es_demo")
+                        else "<span class='badge-real-orden'>✅ REAL</span>"
+                    )
+
+                    if orden.get("modo_asignacion") == "MANUAL":
+                        detalle_asig = f"🔢 Solicitado por cliente: <b>[{orden.get('numeros_solicitados') or 'Por completar'}]</b>"
+                    else:
+                        detalle_asig = "🎲 Asignación aleatoria al aprobar"
+
                     with c1:
-                        st.markdown(f"### {icono} {orden['codigo_orden']} — {orden['cliente_nombre']}")
+                        st.markdown(f"### {icono} {orden['codigo_orden']} — {orden['cliente_nombre']} {etiqueta_entorno}", unsafe_allow_html=True)
                         st.markdown(
                             f"<div class='dato-orden'>"
                             f"Cédula: {orden['cliente_cedula']} &nbsp;|&nbsp; Tel: {orden['cliente_telefono']}<br>"
                             f"Solicita: {orden['cantidad_tickets']} boleto(s) &nbsp;|&nbsp; "
-                            f"Valor: ${orden['monto_esperado_usd']:,.2f} USD ({orden['monto_esperado_ves']:,.2f} Bs)"
+                            f"Valor: ${orden['monto_esperado_usd']:,.2f} USD ({orden['monto_esperado_ves']:,.2f} Bs)<br>"
+                            f"{detalle_asig}"
                             f"</div>",
                             unsafe_allow_html=True
                         )
@@ -1414,49 +2227,54 @@ with tab2:
                         st.write("")
                         if orden["estado"] == "EN_REVISION":
                             if st.button("✅ Aprobar y Emitir Ticket", key=f"apr_{orden['id']}", type="primary", use_container_width=True, disabled=(orden["semaforo"] == "ROJO")):
-                                nums = asignar_boletos_atomico(orden["id"], orden["cantidad_tickets"])
+                                nums = aprobar_y_asignar_boletos(
+                                    sorteo_activo_id,
+                                    orden["id"],
+                                    orden["cantidad_tickets"],
+                                    orden.get("modo_asignacion", "ALEATORIO"),
+                                    orden.get("numeros_solicitados", "")
+                                )
                                 if nums:
                                     nums_str = ",".join(nums)
                                     firma = hashlib.sha256(f"{orden['codigo_orden']}-{nums_str}-{nombre_empresa}".encode()).hexdigest()
                                     conn = sqlite3.connect(DB_PATH)
                                     c = conn.cursor()
                                     c.execute("""
-                                        UPDATE ordenes_v4 
+                                        UPDATE ordenes_v5 
                                         SET estado = 'APROBADO', numeros_asignados = ?, hash_seguridad = ?
                                         WHERE id = ?
                                     """, (nums_str, firma, orden["id"]))
                                     conn.commit()
                                     conn.close()
                                     st.rerun()
+                                else:
+                                    st.error("No hay suficientes boletos disponibles en este sorteo.")
                             if st.button("❌ Rechazar", key=f"rec_{orden['id']}", use_container_width=True):
+                                liberar_boletos_orden(sorteo_activo_id, orden["id"])
                                 conn = sqlite3.connect(DB_PATH)
                                 c = conn.cursor()
-                                c.execute("UPDATE ordenes_v4 SET estado = 'RECHAZADO' WHERE id = ?", (orden["id"],))
+                                c.execute("UPDATE ordenes_v5 SET estado = 'RECHAZADO' WHERE id = ?", (orden["id"],))
                                 conn.commit()
                                 conn.close()
                                 st.rerun()
                         elif orden["estado"] == "APROBADO":
                             st.success(f"APROBADO\nNúmeros: {orden['numeros_asignados']}")
-                            img_bytes = generar_imagen_ticket(
-                                orden, nombre_empresa, premio_rifa, loteria_ref, triples_ref, fecha_sorteo, hora_sorteo
-                            )
+                            img_bytes = generar_imagen_ticket(orden, nombre_empresa, cfg_actual)
                             st.download_button(
                                 label="⬇️ Descargar Ticket QR",
                                 data=img_bytes,
-                                file_name=f"Ticket_{nombre_empresa.replace(' ', '')}_{orden['codigo_orden']}.png",
+                                file_name=f"Ticket_S{sorteo_activo_id}_{nombre_empresa.replace(' ', '')}_{orden['codigo_orden']}.png",
                                 mime="image/png",
                                 key=f"dl_{orden['id']}",
                                 use_container_width=True
                             )
                         else:
-                            st.error("RECHAZADO")
+                            st.error("RECHAZADO (Números liberados)")
 
                     if orden["estado"] == "APROBADO":
                         with st.expander("🎟️ Ver Ticket Digital Generado (Con Código QR)"):
                             st.image(
-                                generar_imagen_ticket(
-                                    orden, nombre_empresa, premio_rifa, loteria_ref, triples_ref, fecha_sorteo, hora_sorteo
-                                ),
+                                generar_imagen_ticket(orden, nombre_empresa, cfg_actual),
                                 width=680
                             )
 
@@ -1469,31 +2287,34 @@ with tab2:
         _renderizar_cola_supervisor_contenido()
 
 # ==============================================================================
-# PESTAÑA 3: PORTAL DE TRANSPARENCIA PARA COMPRADORES
+# PESTAÑA 3: PORTAL DE TRANSPARENCIA PARA COMPRADORES (MULTI-SORTEO)
 # ==============================================================================
 with tab3:
     st.subheader(f"🔍 Consulta Pública de Boletos — {nombre_empresa}")
-    busqueda = st.text_input("Introduce tu número de Cédula o Teléfono para verificar tus números (Ej: V-19.234.567):")
+    busqueda = st.text_input("Introduce tu número de Cédula o Teléfono para verificar tus boletos en todos los sorteos activos (Ej: V-19.234.567):")
 
     if busqueda:
         conn = sqlite3.connect(DB_PATH)
         conn.row_factory = sqlite3.Row
         c = conn.cursor()
         c.execute("""
-            SELECT * FROM ordenes_v4 
+            SELECT * FROM ordenes_v5 
             WHERE (cliente_cedula LIKE ? OR cliente_telefono LIKE ?)
               AND estado = 'APROBADO'
+            ORDER BY sorteo_id ASC, id DESC
         """, (f"%{busqueda.strip()}%", f"%{busqueda.strip()}%"))
         resultados = [dict(row) for row in c.fetchall()]
         conn.close()
 
         if resultados:
             for r in resultados:
-                st.success(f"✅ **{r['cliente_nombre']}** ({r['codigo_orden']}) — Boletos confirmados: **{r['numeros_asignados']}**")
+                cfg_r = obtener_config_sorteo(int(r.get("sorteo_id", 1)))
+                st.success(
+                    f"✅ **{r['cliente_nombre']}** | **{cfg_r.get('nombre_sorteo', 'Sorteo')}** ({r['codigo_orden']}) — "
+                    f"Boletos confirmados: **{r['numeros_asignados']}**"
+                )
                 st.image(
-                    generar_imagen_ticket(
-                        r, nombre_empresa, premio_rifa, loteria_ref, triples_ref, fecha_sorteo, hora_sorteo
-                    ),
+                    generar_imagen_ticket(r, nombre_empresa, cfg_r),
                     width=640
                 )
         else:
@@ -1511,36 +2332,24 @@ with tab4:
 
     with subtab_dueno:
         st.markdown(f"""
-        ### 1. Visión General del Sistema para la Gerencia
-        **RifaAI Pro** centraliza toda la operación comercial y financiera de **{nombre_empresa}**, permitiendo que **1 solo supervisor** gestione con total seguridad el volumen de trabajo que antes requería **{num_operadores} operadores manuales**.
+        ### 1. Gestión Multi-Rifa (Hasta 3 Sorteos Simultáneos)
+        **RifaAI Pro** permite operar hasta **3 sorteos independientes en paralelo** desde una misma plataforma, cada uno vinculado a su propia lotería, fecha, hora, tarifas y tabla aislada de números:
+        * Usa el selector **«🎯 Sorteo Activo (Hasta 3 Simultáneos)»** en la parte superior de la barra lateral para alternar al instante entre el **Sorteo 1**, **Sorteo 2** y **Sorteo 3**.
+        * El número `123` del Sorteo 1 nunca colisiona con el número `123` del Sorteo 2.
+        * Puedes configurar **1, 2 o 3 premios por sorteo** e indicar exactamente a qué triple juega cada premio (*Premio 1 → Triple A*, *Premio 2 → Triple B*, *Premio 3 → Triple C*).
 
         ---
 
-        ### 2. Tablero de Métricas, Reporte en Voz y Modo Vigilancia en Vivo
-        * **Indicadores en Tiempo Real:** En la cabecera superior dispones de una cuadrícula permanente con:
-          1. **Boletos Vendidos:** Avance exacto sobre la emisión total configurada (`{total_numeros:,}` números).
-          2. **Órdenes por Aprobar:** Cantidad de comprobantes en cola esperando verificación bancaria.
-          3. **Recaudación Validada:** Dinero real aprobado en **USD**, con su equivalente automático en **Bolívares (Bs)** y **Pesos Colombianos (COP)**.
-          4. **Ahorro Operativo Estimado:** Porcentaje de reducción de carga operativa frente a tu equipo anterior.
-        * **🔊 Escuchar Reporte (Voz en Español Latinoamericano):**
-          * Con un solo toque genera y lee en voz alta un resumen ejecutivo con la hora de Venezuela (`America/Caracas`), el avance de boletos vendidos, las órdenes en cola por aprobar y la recaudación validada en dólares y bolívares.
-        * **📡 Modo Vigilancia en Vivo (Auto-actualizar cada 15s):**
-          * Si te encuentras de viaje o fuera de la oficina, activa el interruptor ubicado encima de las métricas.
-          * El sistema refrescará automáticamente cada **15 segundos** tanto los totales recaudados como la cola de órdenes de la **Pestaña 2**, mostrando la hora exacta de sincronización (hora de Venezuela, `America/Caracas`).
-          * *Recomendación:* Mantén el interruptor apagado cuando vayas a editar parámetros en la barra lateral o en la Pestaña 5 para que no interfiera mientras escribes.
+        ### 2. Matriz Visual de Boletos, Reporte en Voz y Modo Vigilancia
+        * **🔢 Matriz de Boletos y Barra de Cierre:** Pulsa el botón **«🔢 Matriz de Boletos»** en la barra superior para ver la cuadrícula completa del sorteo activo (`000` al `999`), con los **vendidos en rojo**, los **disponibles en negro**, controles de zoom **`➖` / `➕`**, desplazamiento táctil en pantalla y el conteo exacto de cuántos boletos faltan para cerrar el sorteo.
+        * **🔊 Escuchar Reporte (Voz en Español Latinoamericano):** Con un toque genera y lee en voz alta el balance exacto del sorteo activo con la hora de Venezuela (`America/Caracas`).
+        * **📡 Modo Vigilancia en Vivo (15s):** Actívalo cuando estés fuera de la oficina para que las métricas y la cola de órdenes se refresquen automáticamente cada 15 segundos sin tocar la pantalla.
 
         ---
 
-        ### 3. Blindaje Antifraude, Cuentas Receptoras y Control de Licencia
-        * **Cuentas Receptoras Vinculadas a la IA (Pestaña 5):** El motor de inteligencia artificial (`gemini-3.5-flash-lite`) cruza cada comprobante recibido contra las cuentas oficiales registradas (Pago Móvil Bs, Nequi/Bancolombia COP y Zelle/Binance USD). Si un cliente transfiere a otra cuenta o intenta reciclar una referencia ya utilizada, el sistema lo bloquea automáticamente en **Semáforo Rojo**.
-        * **Control de Licencia Comercial (Barra Lateral):** Permite activar o suspender la recepción de nuevas ventas manteniendo intacto todo el historial de compradores, auditorías y boletos emitidos.
-
-        ---
-
-        ### 4. Uso del Simulador Visual de WhatsApp en Demostraciones Comerciales
-        En la **Pestaña 5 (Cuentas y WhatsApp)** dispones de una maqueta interactiva de WhatsApp lista para presentar el sistema a socios o clientes:
-        * Permite recorrer paso a paso el flujo real de atención (**Consulta → Pregunta de medio de pago → Entrega filtrada de cuenta → Recepción de comprobante y emisión de Boleto QR**).
-        * Cualquier cambio que hagas en el **Control de Horario** (En Horario, Fuera de Horario o Pausa Temporal) o en el **Método de Pago elegido** se refleja al instante dentro de la conversación simulada.
+        ### 3. Separación Limpia entre Modo Demo y Operación Real
+        * Todas las órdenes cargadas desde el botón de prueba muestran la etiqueta **`🧪 DEMO`**, mientras que las ventas reales llevan la etiqueta **`✅ REAL`**.
+        * Al terminar una demostración comercial, pulsa **«🧹 Limpiar Solo Datos Demo (Conservar Operación Real)»** en la barra lateral: el sistema borrará únicamente las órdenes de prueba y liberará sus números sin tocar ni un solo boleto real.
 
         ---
         *Desarrollado por **Producciones e Inversiones Sathya** — Prof. Jesús Pulido.*
@@ -1548,9 +2357,11 @@ with tab4:
 
     with subtab_sup:
         st.markdown(f"""
-        ### 1. ¿Cómo funciona la operación diaria del Supervisor?
-        El **Agente de Inteligencia Artificial** calcula tarifas (individual **1 × ${precio_1_ticket:.0f}** o promoción **2+ × ${precio_promo_2:.0f} c/u**), convierte a **Bs** o **COP**, audita la foto del comprobante y llena la ficha en la **Pestaña 2**.
-        **Tu labor como Supervisor** es verificar en el teléfono bancario de la empresa que el dinero esté acreditado y pulsar **«✅ Aprobar y Emitir Ticket»**.
+        ### 1. Operación Diaria por Sorteo y Selección Manual vs. Aleatoria
+        * Verifica en la cabecera superior qué sorteo está activo (**{etiqueta_sorteo}**).
+        * Usa **«🔢 Matriz de Boletos»** para verificar visualmente qué números están libres (en negro) o vendidos (en rojo), ampliando o reduciendo la cuadrícula con **`➕` / `➖`**.
+        * En la **Pestaña 1**, cuando un cliente pide un número específico (ej. `123`), selecciona **«🔢 Solicitado por el cliente»**: el sistema valida al instante si está disponible en ese sorteo y lo deja **pre-reservado (`APARTADO`)** mientras verificas el pago.
+        * Si apruebas la orden en la **Pestaña 2**, el número pasa definitivamente a **`PAGADO`** y se emite su Boleto QR; si la rechazas, el número vuelve automáticamente a **`DISPONIBLE`**.
 
         ---
 
@@ -1562,13 +2373,8 @@ with tab4:
         ---
 
         ### 3. Control de Horario, Filtro por Método de Pago y Copia en 1 Clic (Pestaña 5)
-        * **Selector de 4 Estados Operativos:**
-          * `🕒 Automático (según reloj)`: Cambia solo entre turno activo y fuera de horario según el reloj oficial de Venezuela (`UTC-4`).
-          * `🟢 Forzar: En Horario` / `🟠 Forzar: Fuera de Horario`: Permite adelantar o extender el turno manualmente en cualquier momento.
-          * `⏸️ Pausa Temporal (Revisión / Espera)`: Activa mensajes de espera ordenada mientras realizas arqueo o auditoría interna.
-        * **Filtro por Método de Pago (`💳 Método de pago elegido por el cliente`):**
-          * Primero envía el **Mensaje Filtro previo** para que el comprador indique si pagará en **Bs**, **COP** o **USD**.
-          * Luego selecciona ese medio en el desplegable para que la **Plantilla 2** entregue **únicamente** los datos de esa cuenta y su monto exacto, evitando confusiones.
+        * **Selector de 4 Estados Operativos:** `🕒 Automático (según reloj Venezuela UTC-4)`, `🟢 Forzar: En Horario`, `🟠 Forzar: Fuera de Horario` y `⏸️ Pausa Temporal (Revisión / Espera)`.
+        * **Filtro por Método de Pago (`💳 Método de pago elegido por el cliente`):** Envía primero el **Mensaje Filtro previo** para preguntar si pagará en **Bs**, **COP** o **USD**, y luego selecciona ese medio para que la **Plantilla 2** entregue únicamente los datos de esa cuenta.
         * **Copia en 1 Clic:** Pulsa el icono de copiar ubicado en la **esquina superior derecha** de cada recuadro y pégalo directo en WhatsApp.
         """)
 
@@ -1625,7 +2431,7 @@ with tab5:
             st.rerun()
 
     st.divider()
-    st.subheader("💬 2. Generador de Plantillas de WhatsApp (1-Clic con Control Inteligente de Horario)")
+    st.subheader(f"💬 2. Generador de Plantillas de WhatsApp — {etiqueta_sorteo} (1-Clic)")
     st.markdown("Configura el horario, el estado operativo y el método de pago elegido por el cliente. **Toca el icono de copiar** en la esquina superior derecha de cada recuadro.")
 
     col_h1, col_h2, col_h3, col_h4 = st.columns([1, 1, 1.4, 1.4], gap="medium")
@@ -1706,7 +2512,6 @@ with tab5:
         value="https://rifasiademo-le9zdhsy56anlxmtlpj26p.streamlit.app"
     )
 
-    # Bloques individuales por cuenta y tarifa filtrada
     txt_pm = (
         f"🇻🇪 *PAGO MÓVIL (Bolívares)*\n"
         f"• Banco: {cuentas_activas.get('pm_banco')}\n"
@@ -1762,41 +2567,40 @@ with tab5:
             f"Promo 2+ = *${precio_promo_2:.0f} USD c/u* ({precio_promo_2 * tasa_bcv:,.2f} Bs | {precio_promo_2 * tasa_cop:,.0f} COP)."
         )
 
-    # Bloque común de datos del sorteo, tarifas y tasas del día
     bloque_info_sorteo = (
-        f"🎟️ *SORTEO OFICIAL — {nombre_empresa.upper()}*\n"
-        f"🏆 *Premio:* {premio_rifa}\n"
-        f"🎱 *Lotería:* {loteria_ref} | {triples_ref}\n"
+        f"🎟️ *{etiqueta_sorteo.upper()} — {nombre_empresa.upper()}*\n"
+        f"🏆 *Premio General:* {premio_rifa}\n"
+        f"🎱 *Lotería:* {loteria_ref}\n"
         f"📅 *Fecha:* {fecha_sorteo} — ⏰ *Hora:* {hora_sorteo}\n"
         f"🔢 *Emisión:* {total_numeros:,} números (Rango {etiqueta_rango})\n\n"
+        f"🏅 *PREMIOS Y TRIPLES DEL SORTEO:*\n"
+        f"{bloque_premios_wa}\n\n"
         f"💰 *PRECIOS Y TASAS VIGENTES DEL DÍA:*\n"
         f"• *1 Boleto:* ${precio_1_ticket:.0f} USD ({precio_1_ticket * tasa_bcv:,.2f} Bs | {precio_1_ticket * tasa_cop:,.0f} COP)\n"
         f"• *Promo 2 o más boletos:* ${precio_promo_2:.0f} USD c/u ({precio_promo_2 * tasa_bcv:,.2f} Bs c/u | {precio_promo_2 * tasa_cop:,.0f} COP c/u)\n"
         f"• *Tasas de referencia:* {tasa_bcv:,.2f} Bs/$ | {tasa_cop:,.0f} COP/$"
     )
 
-    # Mensaje Filtro previo (antes de enviar cuentas)
     plantilla_filtro = (
-        f"¡Excelente elección! 🎟️ Para enviarte los datos exactos de *{nombre_empresa}* y evitar confusiones, "
+        f"¡Excelente elección! 🎟️ Para enviarte los datos exactos de *{nombre_empresa}* ({etiqueta_sorteo}) y evitar confusiones, "
         f"¿por cuál medio de pago deseas cancelar tus boletos?\n\n"
         f"1️⃣ *Pago Móvil (Bs)* — 1 boleto: {precio_1_ticket * tasa_bcv:,.2f} Bs | Promo 2+: {precio_promo_2 * tasa_bcv:,.2f} Bs c/u\n"
         f"2️⃣ *Nequi / Bancolombia (COP)* — 1 boleto: {precio_1_ticket * tasa_cop:,.0f} COP | Promo 2+: {precio_promo_2 * tasa_cop:,.0f} COP c/u\n"
         f"3️⃣ *Zelle / Binance (USD)* — 1 boleto: ${precio_1_ticket:.0f} USD | Promo 2+: ${precio_promo_2:.0f} USD c/u\n\n"
-        f"👉 Respóndenos con el número *1, 2 o 3* y te pasamos la cuenta correspondiente de inmediato."
+        f"👉 Respóndenos con el número *1, 2 o 3* (y dinos si prefieres algún número específico o al azar) para pasarte la cuenta de inmediato."
     )
 
-    # Adaptación dinámica de las 3 plantillas principales según estado efectivo
     if estado_efectivo == "EN_HORARIO":
         plantilla_1 = (
             f"¡Hola! 👋 Qué gusto saludarte. Aquí tienes toda la información de nuestro sorteo activo en *{nombre_empresa}*:\n\n"
             f"{bloque_info_sorteo}\n\n"
             f"🕒 *Horario de atención:* de {hora_inicio_str} a {hora_cierre_str}.\n"
-            f"👉 *Indícanos cuántos boletos deseas* o registra tu compra directamente en nuestro portal oficial:\n"
+            f"👉 *Indícanos cuántos boletos deseas* (al azar o tus números favoritos) o registra tu compra en nuestro portal:\n"
             f"{url_portal}"
         )
 
         plantilla_2 = (
-            f"¡Hola! 👋 Ya te envío los datos oficiales de *{nombre_empresa}* para realizar tu pago y asegurar tus boletos:\n\n"
+            f"¡Hola! 👋 Ya te envío los datos oficiales de *{nombre_empresa}* ({etiqueta_sorteo}) para realizar tu pago y asegurar tus boletos:\n\n"
             f"{texto_cuentas_wa}\n\n"
             f"{texto_tarifas_filtradas}\n\n"
             f"📸 *Recuerda enviarnos el capture legible del comprobante* junto con tu *Nombre, Cédula y cantidad de boletos* para validarlo de inmediato dentro de nuestro horario (de {hora_inicio_str} a {hora_cierre_str}).\n"
@@ -1804,7 +2608,7 @@ with tab5:
         )
 
         plantilla_3 = (
-            f"¡Hola! 👋 Tu pago está siendo verificado por nuestro supervisor en este momento. "
+            f"¡Hola! 👋 Tu pago para *{etiqueta_sorteo}* está siendo verificado por nuestro supervisor en este momento. "
             f"En breve recibirás tu *boleto oficial con código QR* para el sorteo de *{premio_rifa}* ({fecha_sorteo} — {hora_sorteo}).\n\n"
             f"🔍 También puedes consultar tus números confirmados en cualquier momento en nuestro *Buscador Público*:\n"
             f"{url_portal}\n\n"
@@ -1822,7 +2626,7 @@ with tab5:
 
         plantilla_2 = (
             f"¡Hola! 👋 Recibimos tu mensaje fuera de nuestro horario de atención (de {hora_inicio_str} a {hora_cierre_str}). "
-            f"Si deseas adelantar tu compra para *{premio_rifa}*, aquí tienes los datos oficiales del medio seleccionado:\n\n"
+            f"Si deseas adelantar tu compra para *{etiqueta_sorteo}*, aquí tienes los datos oficiales del medio seleccionado:\n\n"
             f"{texto_cuentas_wa}\n\n"
             f"{texto_tarifas_filtradas}\n\n"
             f"📸 *Envíanos tu comprobante* junto con tu *Nombre, Cédula y cantidad de boletos*; nuestro supervisor lo validará a primera hora al abrir (a partir de las {hora_inicio_str}).\n"
@@ -1831,7 +2635,7 @@ with tab5:
 
         plantilla_3 = (
             f"¡Hola! 👋 Hemos recibido tu comprobante fuera de nuestro horario de atención (de {hora_inicio_str} a {hora_cierre_str}). "
-            f"Tu solicitud para el sorteo de *{premio_rifa}* quedó registrada en cola y nuestro supervisor confirmará tu pago y emitirá tu *boleto oficial con código QR* a primera hora al abrir.\n\n"
+            f"Tu solicitud para *{etiqueta_sorteo}* quedó registrada en cola y nuestro supervisor confirmará tu pago y emitirá tu *boleto oficial con código QR* a primera hora al abrir.\n\n"
             f"🔍 Luego podrás verificar tus números en nuestro *Buscador Público*:\n"
             f"{url_portal}\n\n"
             f"🍀 ¡Gracias por tu confianza en *{nombre_empresa}*!"
@@ -1848,7 +2652,7 @@ with tab5:
 
         plantilla_2 = (
             f"¡Hola! 👋 Actualmente estamos en una *pausa temporal de verificación*. "
-            f"Si deseas adelantar tu pago para el sorteo de *{premio_rifa}*, aquí tienes los datos oficiales del medio seleccionado:\n\n"
+            f"Si deseas adelantar tu pago para *{etiqueta_sorteo}*, aquí tienes los datos oficiales del medio seleccionado:\n\n"
             f"{texto_cuentas_wa}\n\n"
             f"{texto_tarifas_filtradas}\n\n"
             f"📸 *Envíanos tu comprobante* junto con tu *Nombre, Cédula y cantidad de boletos*; en cuanto retomemos la atención (horario de {hora_inicio_str} a {hora_cierre_str}), nuestro supervisor lo validará en orden de llegada.\n"
@@ -1857,7 +2661,7 @@ with tab5:
 
         plantilla_3 = (
             f"¡Hola! 👋 Hemos recibido tu comprobante correctamente. "
-            f"En este momento nuestro equipo realiza una *pausa temporal de revisión*, por lo que tu validación y emisión del *boleto oficial con código QR* para *{premio_rifa}* se procesará en estricto orden de llegada dentro del horario de atención (de {hora_inicio_str} a {hora_cierre_str}).\n\n"
+            f"En este momento nuestro equipo realiza una *pausa temporal de revisión*, por lo que tu validación y emisión del *boleto oficial con código QR* para *{etiqueta_sorteo}* se procesará en estricto orden de llegada dentro del horario de atención (de {hora_inicio_str} a {hora_cierre_str}).\n\n"
             f"🔍 Podrás verificar tus números confirmados en nuestro *Buscador Público*:\n"
             f"{url_portal}\n\n"
             f"🍀 ¡Gracias por tu paciencia y por participar con *{nombre_empresa}*!"
@@ -1879,7 +2683,7 @@ with tab5:
     # SECCIÓN 3 DE PESTAÑA 5: SIMULADOR VISUAL DE CONVERSACIÓN DE WHATSAPP
     # ==========================================================================
     st.divider()
-    st.subheader("📱 3. Simulador Visual de Conversación de WhatsApp (Para Demostraciones Comerciales)")
+    st.subheader(f"📱 3. Simulador Visual de Conversación de WhatsApp — {etiqueta_sorteo}")
     st.markdown("Selecciona el paso de la conversación para mostrarle al dueño del negocio cómo responde automáticamente el sistema según el **Estado Operativo** y el **Método de Pago** elegidos arriba.")
 
     paso_demo_wa = st.radio(
@@ -1906,12 +2710,11 @@ with tab5:
         msg_cliente_medio = "Envíame todas las cuentas disponibles para ver cuál me conviene."
         adjunto_cliente = "📎 Comprobante_Pago_Oficial.jpg"
 
-    burbujas_html = ['<div class="wa-date-pill">HOY • DEMOSTRACIÓN EN VIVO</div>']
+    burbujas_html = [f'<div class="wa-date-pill">HOY • DEMOSTRACIÓN ({etiqueta_sorteo.upper()})</div>']
 
-    # Paso 1 siempre visible como inicio del hilo
     burbujas_html.append(
         '<div class="wa-bubble-client">'
-        '¡Hola buenas! 👋 Vi la publicación del sorteo. ¿Qué precio tienen los boletos y cuándo juega?'
+        '¡Hola buenas! 👋 Vi la publicación del sorteo. ¿Qué precio tienen los boletos y qué premios juegan?'
         '<div class="wa-meta-client">08:12 AM</div>'
         '</div>'
     )
@@ -1986,23 +2789,22 @@ with tab5:
     )
     st.markdown(html_chat_wa, unsafe_allow_html=True)
 
-    # Vista previa del Boleto Digital QR en Paso 3 cuando está EN_HORARIO
     if paso_demo_wa.startswith("Paso 3:"):
         if estado_efectivo == "EN_HORARIO":
             st.success("✅ **Vista previa del Boleto Digital con Código QR** que recibe el comprador tras la validación en 1 clic:")
             orden_ejemplo_qr = {
-                "codigo_orden": "ORD-DEMO",
+                "sorteo_id": sorteo_activo_id,
+                "codigo_orden": f"ORD-S{sorteo_activo_id}-DEMO",
                 "cliente_nombre": "Carlos Pérez",
                 "cliente_cedula": "V-18.456.789",
                 "cliente_telefono": "0414-7015053",
                 "banco_origen": metodo_pago_elegido.split(" ", 1)[-1],
                 "referencia": "894512",
+                "modo_asignacion": "ALEATORIO",
                 "numeros_asignados": f"{formatear_numero_ticket(147, total_numeros)},{formatear_numero_ticket(832, total_numeros)}",
                 "hash_seguridad": hashlib.sha256(f"ORD-DEMO-{nombre_empresa}".encode()).hexdigest()
             }
-            img_qr_demo = generar_imagen_ticket(
-                orden_ejemplo_qr, nombre_empresa, premio_rifa, loteria_ref, triples_ref, fecha_sorteo, hora_sorteo
-            )
+            img_qr_demo = generar_imagen_ticket(orden_ejemplo_qr, nombre_empresa, cfg_actual)
             st.image(img_qr_demo, caption="Boleto Oficial con Código QR enviado al WhatsApp del cliente", width=660)
         else:
             st.info(
