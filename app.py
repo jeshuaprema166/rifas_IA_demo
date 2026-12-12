@@ -8,6 +8,7 @@ import io
 import os
 import re
 import unicodedata
+from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
 from datetime import datetime, date, time, timezone, timedelta
 from PIL import Image, ImageDraw, ImageFont
 import qrcode
@@ -32,18 +33,30 @@ except ImportError:
     GTTS_DISPONIBLE = False
 
 # ==============================================================================
-# CONFIGURACIÓN DE PÁGINA (OPTIMIZADA PARA TABLET 10" HORIZONTAL Y VERTICAL)
+# DETECCIÓN TEMPRANA DE MODO DE VISTA (?vista=consulta) Y CONFIGURACIÓN DE PÁGINA
 # ==============================================================================
+def obtener_parametro_vista() -> str:
+    try:
+        val = st.query_params.get("vista", "")
+        if isinstance(val, list):
+            val = val[0] if val else ""
+        return str(val).strip().lower()
+    except Exception:
+        return ""
+
+VISTA_ACTUAL = obtener_parametro_vista()
+ES_VISTA_CONSULTA = (VISTA_ACTUAL == "consulta")
+
 st.set_page_config(
-    page_title="Galíndez Motos | RifaAI Pro - Sathya",
+    page_title="Consulta Oficial de Boletos | RifaAI Pro" if ES_VISTA_CONSULTA else "Galíndez Motos | RifaAI Pro - Sathya",
     page_icon="🎟️",
-    layout="wide",
-    initial_sidebar_state="expanded"
+    layout="centered" if ES_VISTA_CONSULTA else "wide",
+    initial_sidebar_state="collapsed" if ES_VISTA_CONSULTA else "expanded"
 )
 
 DB_PATH = "rifas_galindez_multirifa_v5.db"
 
-# Estilos CSS personalizados para cabecera corporativa, cintillos, tarjetas, matriz y chat WhatsApp
+# Estilos CSS personalizados para cabecera corporativa, vista pública aislada, tarjetas, matriz y chat WhatsApp
 st.markdown("""
 <style>
     .cintillo-autor {
@@ -145,6 +158,26 @@ st.markdown("""
         font-size: 15.5px;
         color: #fef3c7;
         font-weight: 600;
+    }
+    /* Estilos Vista Aislada de Consulta Pública */
+    .consulta-sorteo-card {
+        background-color: #f8fafc;
+        border: 1.5px solid #cbd5e1;
+        border-left: 5px solid #1e3a8a;
+        border-radius: 10px;
+        padding: 12px 16px;
+        margin-bottom: 10px;
+        color: #0f172a;
+        font-size: 15px;
+        line-height: 1.5;
+    }
+    .consulta-footer {
+        text-align: center;
+        color: #475569;
+        font-size: 13.5px;
+        margin-top: 24px;
+        padding-top: 12px;
+        border-top: 1px solid #e2e8f0;
     }
     /* Estilos de Matriz de Boletos y Barra de Resumen Rápido */
     .matriz-panel-wrapper {
@@ -462,9 +495,32 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+if ES_VISTA_CONSULTA:
+    st.markdown("""
+    <style>
+        [data-testid="stSidebar"], [data-testid="collapsedControl"], #MainMenu {
+            display: none !important;
+        }
+    </style>
+    """, unsafe_allow_html=True)
+
 # ==============================================================================
-# UTILIDADES DE FUENTES UNICODE, HORARIOS, SÍNTESIS DE VOZ LATINA Y CENTRADO
+# UTILIDADES DE URL DE CONSULTA, FUENTES UNICODE, HORARIOS Y SÍNTESIS DE VOZ
 # ==============================================================================
+def construir_url_consulta(url_base: str) -> str:
+    """Construye limpiamente el enlace de consulta pública terminado en ?vista=consulta sin duplicarlo."""
+    limpia = (url_base or "").strip()
+    if not limpia:
+        return "?vista=consulta"
+    if not limpia.startswith(("http://", "https://")):
+        limpia = "https://" + limpia
+    parsed = urlparse(limpia)
+    ruta = parsed.path.rstrip("/")
+    qs = parse_qs(parsed.query, keep_blank_values=True)
+    qs["vista"] = ["consulta"]
+    nueva_query = urlencode(qs, doseq=True)
+    return urlunparse((parsed.scheme, parsed.netloc, ruta, parsed.params, nueva_query, ""))
+
 def formatear_hora_12h(t_obj: time, incluir_segundos: bool = False) -> str:
     hora_12 = t_obj.hour % 12 or 12
     sufijo = "AM" if t_obj.hour < 12 else "PM"
@@ -729,6 +785,24 @@ def init_db():
     c = conn.cursor()
 
     c.execute("""
+        CREATE TABLE IF NOT EXISTS empresa_config (
+            id INTEGER PRIMARY KEY,
+            nombre_empresa TEXT,
+            eslogan_empresa TEXT,
+            ubicacion_empresa TEXT,
+            rif_empresa TEXT,
+            tlf_empresa TEXT
+        )
+    """)
+    c.execute("SELECT COUNT(*) FROM empresa_config WHERE id = 1")
+    if c.fetchone()[0] == 0:
+        c.execute("""
+            INSERT INTO empresa_config (
+                id, nombre_empresa, eslogan_empresa, ubicacion_empresa, rif_empresa, tlf_empresa
+            ) VALUES (1, 'Galíndez Motos', 'Alegrando Corazones ❤️', 'Santa Bárbara de Barinas', 'J-00000000-0', '+58 414-7015053')
+        """)
+
+    c.execute("""
         CREATE TABLE IF NOT EXISTS sorteos_config (
             sorteo_id INTEGER PRIMARY KEY,
             nombre_sorteo TEXT,
@@ -875,6 +949,42 @@ def init_db():
     conn.commit()
     conn.close()
 
+def obtener_config_empresa() -> dict:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    c.execute("SELECT * FROM empresa_config WHERE id = 1")
+    row = c.fetchone()
+    conn.close()
+    return dict(row) if row else {
+        "nombre_empresa": "Galíndez Motos",
+        "eslogan_empresa": "Alegrando Corazones ❤️",
+        "ubicacion_empresa": "Santa Bárbara de Barinas",
+        "rif_empresa": "J-00000000-0",
+        "tlf_empresa": "+58 414-7015053"
+    }
+
+def guardar_config_empresa(datos: dict):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("""
+        UPDATE empresa_config SET
+            nombre_empresa = ?,
+            eslogan_empresa = ?,
+            ubicacion_empresa = ?,
+            rif_empresa = ?,
+            tlf_empresa = ?
+        WHERE id = 1
+    """, (
+        datos["nombre_empresa"],
+        datos["eslogan_empresa"],
+        datos["ubicacion_empresa"],
+        datos["rif_empresa"],
+        datos["tlf_empresa"]
+    ))
+    conn.commit()
+    conn.close()
+
 def obtener_config_sorteo(sorteo_id: int) -> dict:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -966,7 +1076,6 @@ def guardar_cuentas_receptoras(datos: dict):
     conn.close()
 
 def obtener_boletos_sorteo_matriz(sorteo_id: int) -> list:
-    """Devuelve lista ordenada de (numero, estado, cliente_nombre, codigo_orden) para la matriz visual."""
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("""
@@ -1425,9 +1534,137 @@ def generar_imagen_ticket(orden: dict, empresa: str, cfg_sorteo: dict) -> bytes:
     return buf.getvalue()
 
 # ==============================================================================
-# INICIALIZAR BASE DE DATOS ANTES DE RENDERIZAR CONTROLES
+# INICIALIZAR BASE DE DATOS
 # ==============================================================================
 init_db()
+cfg_empresa_db = obtener_config_empresa()
+
+# ==============================================================================
+# VISTA AISLADA EXCLUSIVA PARA COMPRADORES (?vista=consulta)
+# ==============================================================================
+def renderizar_vista_consulta_publica():
+    emp_nom = cfg_empresa_db.get("nombre_empresa", "Galíndez Motos")
+    emp_esl = (cfg_empresa_db.get("eslogan_empresa") or "").strip()
+    emp_ubi = cfg_empresa_db.get("ubicacion_empresa", "Santa Bárbara de Barinas")
+    emp_rif = cfg_empresa_db.get("rif_empresa", "J-00000000-0")
+    emp_tlf = cfg_empresa_db.get("tlf_empresa", "+58 414-7015053")
+
+    bloque_esl = f'<div class="empresa-eslogan">({emp_esl})</div>' if emp_esl else ''
+    st.markdown(
+        '<div class="empresa-header">'
+        '<div class="sorteo-pill-header">🔍 PORTAL OFICIAL DE VERIFICACIÓN DE BOLETOS</div>'
+        f'<div class="empresa-titulo">{emp_nom}</div>'
+        f'{bloque_esl}'
+        f'<div class="empresa-rif-ciudad">RIF {emp_rif} - {emp_ubi}</div>'
+        f'<div class="empresa-tlfs">Atención al Participante: {emp_tlf}</div>'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+    # Resumen informativo sobrio de los sorteos activos
+    with st.expander("📋 Ver Información de los Sorteos Oficiales Activos", expanded=True):
+        for sid in [1, 2, 3]:
+            cfg_s = obtener_config_sorteo(sid)
+            if cfg_s:
+                tot_n = int(cfg_s.get("total_numeros", 1000))
+                rango_s = "000 al 999" if tot_n == 1000 else ("0000 al 9999" if tot_n == 10000 else "00000 al 99999")
+                linea_pr, _ = construir_resumen_premios(cfg_s)
+                st.markdown(
+                    f"<div class='consulta-sorteo-card'>"
+                    f"<b>🎟️ {cfg_s.get('nombre_sorteo')}</b> — <b>{cfg_s.get('premio_principal')}</b><br>"
+                    f"🎱 Lotería: <b>{cfg_s.get('loteria')}</b> &nbsp;|&nbsp; 📅 {cfg_s.get('fecha_sorteo')} ({cfg_s.get('hora_sorteo')}) &nbsp;|&nbsp; Rango: {rango_s}<br>"
+                    f"🏅 {linea_pr}"
+                    f"</div>",
+                    unsafe_allow_html=True
+                )
+
+    st.subheader("🔎 Consulta y Descarga tu Boleto Oficial con Código QR")
+    col_q1, col_q2 = st.columns([2.1, 1.2], gap="medium")
+    with col_q1:
+        busqueda_pub = st.text_input(
+            "Ingresa tu Cédula de Identidad o Teléfono registrado:",
+            placeholder="Ej: V-19.234.567 o 0414-7123456"
+        )
+    with col_q2:
+        opciones_filtro_sorteo = ["Todos los sorteos activos"] + [
+            f"Sorteo {sid}: {obtener_config_sorteo(sid).get('nombre_sorteo', f'Sorteo {sid}')}"
+            for sid in [1, 2, 3]
+        ]
+        filtro_sorteo_pub = st.selectbox("Filtrar por sorteo:", options=opciones_filtro_sorteo)
+
+    if busqueda_pub:
+        termino_limpio = re.sub(r"[^0-9A-Za-z]", "", busqueda_pub).upper()
+        if len(termino_limpio) < 5:
+            st.warning("⚠️ Por seguridad y privacidad, ingresa al menos 5 dígitos de tu Cédula o Teléfono para consultar tus boletos.")
+        else:
+            conn = sqlite3.connect(DB_PATH)
+            conn.row_factory = sqlite3.Row
+            c = conn.cursor()
+
+            query_sql = """
+                SELECT id, sorteo_id, codigo_orden, cliente_nombre, cliente_cedula, cliente_telefono,
+                       banco_origen, referencia, modo_asignacion, numeros_asignados, hash_seguridad
+                FROM ordenes_v5
+                WHERE estado = 'APROBADO'
+                  AND (
+                      REPLACE(REPLACE(REPLACE(UPPER(cliente_cedula), '.', ''), '-', ''), ' ', '') LIKE ?
+                      OR REPLACE(REPLACE(REPLACE(cliente_telefono, '-', ''), ' ', ''), '+', '') LIKE ?
+                  )
+            """
+            params = [f"%{termino_limpio}%", f"%{termino_limpio}%"]
+
+            if filtro_sorteo_pub != "Todos los sorteos activos":
+                sid_filtro = int(filtro_sorteo_pub.split(":")[0].replace("Sorteo", "").strip())
+                query_sql += " AND sorteo_id = ?"
+                params.append(sid_filtro)
+
+            query_sql += " ORDER BY sorteo_id ASC, id DESC"
+            c.execute(query_sql, params)
+            resultados_pub = [dict(row) for row in c.fetchall()]
+            conn.close()
+
+            if resultados_pub:
+                st.success(f"🎉 Se encontraron **{len(resultados_pub)}** boleto(s) confirmado(s) y validado(s):")
+                for r in resultados_pub:
+                    cfg_r = obtener_config_sorteo(int(r.get("sorteo_id", 1)))
+                    with st.container(border=True):
+                        st.markdown(
+                            f"### 🎟️ {cfg_r.get('nombre_sorteo', 'Sorteo Oficial')} — Orden `{r['codigo_orden']}`\n"
+                            f"**Participante:** {r['cliente_nombre']} &nbsp;|&nbsp; "
+                            f"**Números Confirmados:** **`{r['numeros_asignados']}`**"
+                        )
+                        img_ticket_pub = generar_imagen_ticket(r, emp_nom, cfg_r)
+                        st.image(img_ticket_pub, use_container_width=True)
+                        st.download_button(
+                            label=f"⬇️ Descargar Boleto Digital QR ({r['codigo_orden']})",
+                            data=img_ticket_pub,
+                            file_name=f"Boleto_{emp_nom.replace(' ', '')}_{r['codigo_orden']}.png",
+                            mime="image/png",
+                            key=f"dl_pub_{r['id']}",
+                            use_container_width=True,
+                            type="primary"
+                        )
+            else:
+                st.info(
+                    "ℹ️ No se encontraron boletos aprobados asociados a ese número de Cédula o Teléfono en el sorteo seleccionado. "
+                    "Si acabas de enviar tu comprobante, por favor aguarda unos minutos mientras nuestro equipo valida el pago."
+                )
+
+    st.markdown(
+        f"<div class='consulta-footer'>"
+        f"🔒 Portal de Verificación Oficial • <b>{emp_nom}</b><br>"
+        f"Tecnología RifaAI Pro • Producciones e Inversiones Sathya"
+        f"</div>",
+        unsafe_allow_html=True
+    )
+
+if ES_VISTA_CONSULTA:
+    renderizar_vista_consulta_publica()
+    st.stop()
+
+# ==============================================================================
+# APLICACIÓN OPERATIVA COMPLETA (CUANDO NO ES ?vista=consulta)
+# ==============================================================================
 cuentas_activas = obtener_cuentas_receptoras()
 
 # ==============================================================================
@@ -1446,11 +1683,26 @@ with st.sidebar:
 
     st.divider()
     st.markdown("## 🏢 Datos de la Empresa")
-    nombre_empresa = st.text_input("Nombre Comercial", value="Galíndez Motos")
-    eslogan_empresa = st.text_input("Eslogan (Opcional)", value="Alegrando Corazones ❤️")
-    ubicacion_empresa = st.text_input("Ciudad / Ubicación", value="Santa Bárbara de Barinas")
-    rif_empresa = st.text_input("RIF", value="J-00000000-0")
-    tlf_empresa = st.text_input("Teléfonos de Atención", value="+58 414-7015053")
+    nombre_empresa = st.text_input("Nombre Comercial", value=cfg_empresa_db.get("nombre_empresa", "Galíndez Motos"))
+    eslogan_empresa = st.text_input("Eslogan (Opcional)", value=cfg_empresa_db.get("eslogan_empresa", "Alegrando Corazones ❤️"))
+    ubicacion_empresa = st.text_input("Ciudad / Ubicación", value=cfg_empresa_db.get("ubicacion_empresa", "Santa Bárbara de Barinas"))
+    rif_empresa = st.text_input("RIF", value=cfg_empresa_db.get("rif_empresa", "J-00000000-0"))
+    tlf_empresa = st.text_input("Teléfonos de Atención", value=cfg_empresa_db.get("tlf_empresa", "+58 414-7015053"))
+
+    if (
+        nombre_empresa.strip() != cfg_empresa_db.get("nombre_empresa")
+        or eslogan_empresa.strip() != cfg_empresa_db.get("eslogan_empresa")
+        or ubicacion_empresa.strip() != cfg_empresa_db.get("ubicacion_empresa")
+        or rif_empresa.strip() != cfg_empresa_db.get("rif_empresa")
+        or tlf_empresa.strip() != cfg_empresa_db.get("tlf_empresa")
+    ):
+        guardar_config_empresa({
+            "nombre_empresa": nombre_empresa.strip() or "Galíndez Motos",
+            "eslogan_empresa": eslogan_empresa.strip(),
+            "ubicacion_empresa": ubicacion_empresa.strip(),
+            "rif_empresa": rif_empresa.strip(),
+            "tlf_empresa": tlf_empresa.strip()
+        })
 
     st.divider()
     st.markdown(f"## 🚙 Configuración del Sorteo #{sorteo_activo_id}")
@@ -1690,7 +1942,6 @@ if st.session_state.get("mostrar_matriz", False):
 
     st.markdown("<div class='matriz-panel-wrapper'>", unsafe_allow_html=True)
 
-    # 1. Barra de resumen rápido superior (cierre del sorteo de un vistazo)
     st.markdown(
         f"<div class='matriz-resumen-bar'>"
         f"<span class='matriz-stat-total'>🎟️ {etiqueta_sorteo} — Total: {total_mat:,}</span>"
@@ -1702,7 +1953,6 @@ if st.session_state.get("mostrar_matriz", False):
         unsafe_allow_html=True
     )
 
-    # 2. Barra de controles: Filtro rápido + Controles de zoom ➖ / ➕ + Bloque (si > 1000)
     col_mf1, col_mf2, col_mz_menos, col_mz_info, col_mz_mas = st.columns([2.1, 1.5, 0.55, 0.9, 0.55], gap="small")
 
     with col_mf1:
@@ -1751,7 +2001,6 @@ if st.session_state.get("mostrar_matriz", False):
             st.session_state["matriz_zoom"] = min(190, st.session_state["matriz_zoom"] + 15)
             st.rerun()
 
-    # Leyenda visual de colores
     st.markdown(
         "<div class='matriz-leyenda'>"
         "<span><i class='leyenda-chip-vendido'></i>Vendido / Pagado (Rojo)</span>"
@@ -1762,7 +2011,6 @@ if st.session_state.get("mostrar_matriz", False):
         unsafe_allow_html=True
     )
 
-    # Aplicar filtro seleccionado
     if filtro_matriz == "Solo vendidos / apartados":
         boletos_filtrados = [b for b in boletos_visibles if b[1] in ("PAGADO", "APARTADO")]
     elif filtro_matriz == "Solo disponibles":
@@ -1770,7 +2018,6 @@ if st.session_state.get("mostrar_matriz", False):
     else:
         boletos_filtrados = boletos_visibles
 
-    # 3. Construcción de la cuadrícula HTML con zoom escalable y contenedor desplazable (overflow: auto)
     escala = st.session_state["matriz_zoom"] / 100.0
     celda_min_w = max(38, int(round(56 * escala)))
     fuente_px = max(11, int(round(15 * escala)))
@@ -2287,7 +2534,7 @@ with tab2:
         _renderizar_cola_supervisor_contenido()
 
 # ==============================================================================
-# PESTAÑA 3: PORTAL DE TRANSPARENCIA PARA COMPRADORES (MULTI-SORTEO)
+# PESTAÑA 3: PORTAL DE TRANSPARENCIA PARA COMPRADORES (VISTA INTERNA)
 # ==============================================================================
 with tab3:
     st.subheader(f"🔍 Consulta Pública de Boletos — {nombre_empresa}")
@@ -2340,16 +2587,16 @@ with tab4:
 
         ---
 
-        ### 2. Matriz Visual de Boletos, Reporte en Voz y Modo Vigilancia
-        * **🔢 Matriz de Boletos y Barra de Cierre:** Pulsa el botón **«🔢 Matriz de Boletos»** en la barra superior para ver la cuadrícula completa del sorteo activo (`000` al `999`), con los **vendidos en rojo**, los **disponibles en negro**, controles de zoom **`➖` / `➕`**, desplazamiento táctil en pantalla y el conteo exacto de cuántos boletos faltan para cerrar el sorteo.
-        * **🔊 Escuchar Reporte (Voz en Español Latinoamericano):** Con un toque genera y lee en voz alta el balance exacto del sorteo activo con la hora de Venezuela (`America/Caracas`).
-        * **📡 Modo Vigilancia en Vivo (15s):** Actívalo cuando estés fuera de la oficina para que las métricas y la cola de órdenes se refresquen automáticamente cada 15 segundos sin tocar la pantalla.
+        ### 2. Enlace Público Aislado (`?vista=consulta`) para Compradores
+        * El sistema cuenta con una **pantalla pública dedicada y aislada** accesible agregando **`?vista=consulta`** al final del enlace web.
+        * Cuando un comprador abre ese enlace, ve únicamente la cabecera oficial de **{nombre_empresa}**, la información básica de los sorteos y el buscador por **Cédula o Teléfono** para descargar su Boleto QR aprobado, sin acceso a paneles administrativos ni datos de otros participantes.
 
         ---
 
-        ### 3. Separación Limpia entre Modo Demo y Operación Real
-        * Todas las órdenes cargadas desde el botón de prueba muestran la etiqueta **`🧪 DEMO`**, mientras que las ventas reales llevan la etiqueta **`✅ REAL`**.
-        * Al terminar una demostración comercial, pulsa **«🧹 Limpiar Solo Datos Demo (Conservar Operación Real)»** en la barra lateral: el sistema borrará únicamente las órdenes de prueba y liberará sus números sin tocar ni un solo boleto real.
+        ### 3. Matriz Visual de Boletos, Reporte en Voz y Separación Demo / Real
+        * **🔢 Matriz de Boletos y Barra de Cierre:** Pulsa **«🔢 Matriz de Boletos»** en la barra superior para ver la cuadrícula completa del sorteo activo (`000` al `999`), con los **vendidos en rojo**, los **disponibles en negro**, zoom **`➖` / `➕`** y el conteo exacto de cuántos boletos faltan para cerrar el sorteo.
+        * **🔊 Escuchar Reporte (Voz en Español Latinoamericano):** Genera y lee en voz alta el balance exacto del sorteo activo con la hora de Venezuela (`America/Caracas`).
+        * **🧹 Separación Demo / Real:** Pulsa **«🧹 Limpiar Solo Datos Demo (Conservar Operación Real)»** en la barra lateral al finalizar una demostración para eliminar las órdenes **`🧪 DEMO`** sin tocar ventas **`✅ REAL`**.
 
         ---
         *Desarrollado por **Producciones e Inversiones Sathya** — Prof. Jesús Pulido.*
@@ -2372,10 +2619,10 @@ with tab4:
 
         ---
 
-        ### 3. Control de Horario, Filtro por Método de Pago y Copia en 1 Clic (Pestaña 5)
+        ### 3. Control de Horario, Filtro por Método de Pago y Enlace Directo `?vista=consulta`
         * **Selector de 4 Estados Operativos:** `🕒 Automático (según reloj Venezuela UTC-4)`, `🟢 Forzar: En Horario`, `🟠 Forzar: Fuera de Horario` y `⏸️ Pausa Temporal (Revisión / Espera)`.
         * **Filtro por Método de Pago (`💳 Método de pago elegido por el cliente`):** Envía primero el **Mensaje Filtro previo** para preguntar si pagará en **Bs**, **COP** o **USD**, y luego selecciona ese medio para que la **Plantilla 2** entregue únicamente los datos de esa cuenta.
-        * **Copia en 1 Clic:** Pulsa el icono de copiar ubicado en la **esquina superior derecha** de cada recuadro y pégalo directo en WhatsApp.
+        * **Enlace Aislado de Consulta (`?vista=consulta`):** En la Pestaña 5 se construye automáticamente el enlace exclusivo para compradores terminado en `?vista=consulta` y se inserta en las plantillas de WhatsApp.
         """)
 
 # ==============================================================================
@@ -2507,10 +2754,20 @@ with tab5:
             unsafe_allow_html=True
         )
 
-    url_portal = st.text_input(
-        "🔗 Enlace web de tu Portal de Registro / Consulta (para incluirlo en los mensajes):",
-        value="https://rifasiademo-le9zdhsy56anlxmtlpj26p.streamlit.app"
-    )
+    col_u1, col_u2 = st.columns([1, 1], gap="medium")
+    with col_u1:
+        url_portal_base = st.text_input(
+            "🔗 URL Base de tu Aplicación (Dominio principal):",
+            value="https://rifasiademo-le9zdhsy56anlxmtlpj26p.streamlit.app"
+        )
+    url_consulta_auto = construir_url_consulta(url_portal_base)
+    with col_u2:
+        url_consulta_final = st.text_input(
+            "🔍 Enlace Público Aislado para Compradores (?vista=consulta):",
+            value=url_consulta_auto,
+            help="Este enlace abre exclusivamente la vista pública de consulta y descarga de boletos QR sin mostrar el panel interno."
+        )
+        url_consulta_final = construir_url_consulta(url_consulta_final)
 
     txt_pm = (
         f"🇻🇪 *PAGO MÓVIL (Bolívares)*\n"
@@ -2595,8 +2852,8 @@ with tab5:
             f"¡Hola! 👋 Qué gusto saludarte. Aquí tienes toda la información de nuestro sorteo activo en *{nombre_empresa}*:\n\n"
             f"{bloque_info_sorteo}\n\n"
             f"🕒 *Horario de atención:* de {hora_inicio_str} a {hora_cierre_str}.\n"
-            f"👉 *Indícanos cuántos boletos deseas* (al azar o tus números favoritos) o registra tu compra en nuestro portal:\n"
-            f"{url_portal}"
+            f"👉 *Indícanos cuántos boletos deseas* (al azar o tus números favoritos) o verifica tus boletos confirmados en nuestro Portal Oficial:\n"
+            f"{url_consulta_final}"
         )
 
         plantilla_2 = (
@@ -2604,14 +2861,14 @@ with tab5:
             f"{texto_cuentas_wa}\n\n"
             f"{texto_tarifas_filtradas}\n\n"
             f"📸 *Recuerda enviarnos el capture legible del comprobante* junto con tu *Nombre, Cédula y cantidad de boletos* para validarlo de inmediato dentro de nuestro horario (de {hora_inicio_str} a {hora_cierre_str}).\n"
-            f"🔗 Portal oficial: {url_portal}"
+            f"🔍 Portal de Consulta de Boletos: {url_consulta_final}"
         )
 
         plantilla_3 = (
             f"¡Hola! 👋 Tu pago para *{etiqueta_sorteo}* está siendo verificado por nuestro supervisor en este momento. "
             f"En breve recibirás tu *boleto oficial con código QR* para el sorteo de *{premio_rifa}* ({fecha_sorteo} — {hora_sorteo}).\n\n"
-            f"🔍 También puedes consultar tus números confirmados en cualquier momento en nuestro *Buscador Público*:\n"
-            f"{url_portal}\n\n"
+            f"🔍 También puedes consultar y descargar tu boleto digital con código QR en cualquier momento con tu Cédula o Teléfono en nuestro *Portal Oficial de Consulta*:\n"
+            f"{url_consulta_final}\n\n"
             f"🍀 ¡Gracias por participar con *{nombre_empresa}*!"
         )
 
@@ -2620,8 +2877,8 @@ with tab5:
             f"¡Hola! 👋 Recibimos tu mensaje fuera de nuestro horario de atención (de {hora_inicio_str} a {hora_cierre_str}). "
             f"Mientras tanto, te comparto toda la información oficial de nuestro sorteo activo, precios y tasas vigentes:\n\n"
             f"{bloque_info_sorteo}\n\n"
-            f"👉 Puedes ir adelantando tu solicitud por aquí o en nuestro portal oficial y te atenderemos a primera hora al abrir:\n"
-            f"{url_portal}"
+            f"👉 Puedes ir adelantando tu solicitud por aquí y te atenderemos a primera hora al abrir. Si ya tienes boletos aprobados, consúltalos aquí:\n"
+            f"{url_consulta_final}"
         )
 
         plantilla_2 = (
@@ -2630,14 +2887,14 @@ with tab5:
             f"{texto_cuentas_wa}\n\n"
             f"{texto_tarifas_filtradas}\n\n"
             f"📸 *Envíanos tu comprobante* junto con tu *Nombre, Cédula y cantidad de boletos*; nuestro supervisor lo validará a primera hora al abrir (a partir de las {hora_inicio_str}).\n"
-            f"🔗 Portal oficial: {url_portal}"
+            f"🔍 Portal de Consulta de Boletos: {url_consulta_final}"
         )
 
         plantilla_3 = (
             f"¡Hola! 👋 Hemos recibido tu comprobante fuera de nuestro horario de atención (de {hora_inicio_str} a {hora_cierre_str}). "
             f"Tu solicitud para *{etiqueta_sorteo}* quedó registrada en cola y nuestro supervisor confirmará tu pago y emitirá tu *boleto oficial con código QR* a primera hora al abrir.\n\n"
-            f"🔍 Luego podrás verificar tus números en nuestro *Buscador Público*:\n"
-            f"{url_portal}\n\n"
+            f"🔍 Luego podrás consultar y descargar tu boleto con tu Cédula o Teléfono en nuestro *Portal Oficial de Consulta*:\n"
+            f"{url_consulta_final}\n\n"
             f"🍀 ¡Gracias por tu confianza en *{nombre_empresa}*!"
         )
 
@@ -2647,7 +2904,7 @@ with tab5:
             f"Tu mensaje quedó registrado y será atendido en estricto orden de llegada dentro de nuestro horario de atención (de {hora_inicio_str} a {hora_cierre_str}).\n\n"
             f"Mientras tanto, aquí tienes la información oficial de nuestro sorteo activo, precios y tasas vigentes:\n\n"
             f"{bloque_info_sorteo}\n\n"
-            f"🔗 Portal oficial: {url_portal}"
+            f"🔍 Portal Oficial de Consulta de Boletos: {url_consulta_final}"
         )
 
         plantilla_2 = (
@@ -2656,14 +2913,14 @@ with tab5:
             f"{texto_cuentas_wa}\n\n"
             f"{texto_tarifas_filtradas}\n\n"
             f"📸 *Envíanos tu comprobante* junto con tu *Nombre, Cédula y cantidad de boletos*; en cuanto retomemos la atención (horario de {hora_inicio_str} a {hora_cierre_str}), nuestro supervisor lo validará en orden de llegada.\n"
-            f"🔗 Portal oficial: {url_portal}"
+            f"🔍 Portal de Consulta de Boletos: {url_consulta_final}"
         )
 
         plantilla_3 = (
             f"¡Hola! 👋 Hemos recibido tu comprobante correctamente. "
             f"En este momento nuestro equipo realiza una *pausa temporal de revisión*, por lo que tu validación y emisión del *boleto oficial con código QR* para *{etiqueta_sorteo}* se procesará en estricto orden de llegada dentro del horario de atención (de {hora_inicio_str} a {hora_cierre_str}).\n\n"
-            f"🔍 Podrás verificar tus números confirmados en nuestro *Buscador Público*:\n"
-            f"{url_portal}\n\n"
+            f"🔍 Podrás consultar y descargar tus boletos confirmados en nuestro *Portal Oficial de Consulta*:\n"
+            f"{url_consulta_final}\n\n"
             f"🍀 ¡Gracias por tu paciencia y por participar con *{nombre_empresa}*!"
         )
 
@@ -2676,7 +2933,7 @@ with tab5:
     st.markdown(f"#### 📌 Plantilla 2: Datos de Pago Filtrados — `{metodo_pago_elegido}` (Atajo `/cuentas`)")
     st.code(plantilla_2, language=None)
 
-    st.markdown("#### 📌 Plantilla 3: Confirmación / Seguimiento de Comprobante (Atajo `/boleto`)")
+    st.markdown("#### 📌 Plantilla 3: Confirmación / Seguimiento y Enlace de Descarga QR (Atajo `/boleto`)")
     st.code(plantilla_3, language=None)
 
     # ==========================================================================
